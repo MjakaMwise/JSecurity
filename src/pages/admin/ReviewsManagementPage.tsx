@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { matchesRating } from '@/lib/ratingFilter'
 import { format } from 'date-fns'
 import { Plus, Edit2, Trash2, Search, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -56,8 +57,7 @@ export function ReviewsManagementPage() {
 
   const filteredReviews = (data?.items || []).filter(review => {
     const matchesSearch = review.name.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesRating = selectedRating === 'all' || review.rating.toString() === selectedRating
-    return matchesSearch && matchesRating
+    return matchesSearch && matchesRating(review.rating, selectedRating)
   })
 
   const itemsPerPage = 10
