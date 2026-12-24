@@ -72,7 +72,7 @@ export function MessagesPage() {
             className: 'align-top',
             cell: (message) => (
               <div className="space-y-1">
-                <a href={`mailto:${message.email}`} className="block break-all underline underline-offset-4">{message.email}</a>
+                <a href={`mailto:${message.email}`} className="block break-words underline underline-offset-4">{message.email}</a>
                 {message.phone && (
                   <a href={`tel:${message.phone.replace(/[^+\d]/g, '')}`} className="block underline underline-offset-4">{message.phone}</a>
                 )}

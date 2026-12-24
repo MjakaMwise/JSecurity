@@ -96,10 +96,7 @@ export function AdminList<T extends { id: number }>({
             {noun.charAt(0).toUpperCase() + noun.slice(1)}
           </CardTitle>
           <CardDescription role="status">
-            {data && !error &&
-              (total === 0
-                ? `0 ${noun}`
-                : `${(page - 1) * pageSize + 1} to ${Math.min(page * pageSize, total)} of ${total} ${noun}`)}
+            {total > 0 && !error && `${(page - 1) * pageSize + 1} to ${Math.min(page * pageSize, total)} of ${total}`}
           </CardDescription>
         </CardHeader>
         <CardContent aria-busy={isFetching}>

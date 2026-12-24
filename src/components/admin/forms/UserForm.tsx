@@ -76,7 +76,7 @@ export function UserForm({ item, onSave, onCancel }: EntryFormProps<User, UserVa
           label="Role"
           options={ROLES}
           disabled={isMe}
-          description={isMe ? 'You cannot change your own role.' : 'After a new role the person has to sign in again.'}
+          description={isMe ? 'You cannot change your own role.' : item ? 'After a new role the person has to sign in again.' : undefined}
         />
         <FormButtons isSaving={form.formState.isSubmitting} label={item ? 'Save User' : 'Add User'} onCancel={onCancel} />
       </form>

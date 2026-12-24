@@ -203,16 +203,16 @@ describe("lists", () => {
       },
     });
     renderSite("/admin/blog");
-    expect(await screen.findByText("1 to 10 of 21 posts", {}, patient)).toBeInTheDocument();
+    expect(await screen.findByText("1 to 10 of 21", {}, patient)).toBeInTheDocument();
     fireEvent.click(await button("Next"));
-    await screen.findByText("11 to 20 of 21 posts", {}, patient);
+    await screen.findByText("11 to 20 of 21", {}, patient);
     fireEvent.click(await button("Next"));
-    await screen.findByText("21 to 21 of 21 posts", {}, patient);
+    await screen.findByText("21 to 21 of 21", {}, patient);
     expect(await button("Next")).toBeDisabled();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Delete Post number 21" })[0]);
     fireEvent.click(within(await screen.findByRole("alertdialog", {}, patient)).getByRole("button", { name: "Delete" }));
-    await screen.findByText("11 to 20 of 20 posts", {}, patient);
+    await screen.findByText("11 to 20 of 20", {}, patient);
   });
 
   it("lets the server search, from the first page on", async () => {
@@ -220,7 +220,7 @@ describe("lists", () => {
     const server = startServer({ ...signIn("admin"), "GET /blog": pages(rows) });
     renderSite("/admin/blog");
     fireEvent.click(await button("Next"));
-    await screen.findByText("11 to 20 of 21 posts", {}, patient);
+    await screen.findByText("11 to 20 of 21", {}, patient);
     type("Search title or author", "cameras");
     await waitFor(() => expect(server.asked.at(-1)?.query.get("search")).toBe("cameras"), patient);
     expect(server.asked.at(-1)?.query.get("skip")).toBe("0");
@@ -368,7 +368,7 @@ describe("demo with sample data", () => {
     renderSite("/login");
     fireEvent.click(await button("Look around as Admin"));
     await heading("Blog Management");
-    expect(await screen.findByText("1 to 10 of 12 posts", {}, patient)).toBeInTheDocument();
+    expect(await screen.findByText("1 to 10 of 12", {}, patient)).toBeInTheDocument();
     expect(page()).toContain("Demo with sample data");
     expect(fetch).not.toHaveBeenCalled();
   });
