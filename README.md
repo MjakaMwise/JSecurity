@@ -2,145 +2,60 @@
 
 **Your Safety. Our Mission.**
 
-JSecurity Ltd provides integrated physical and digital security services for businesses and individuals across Kenya.
+The website of JSecurity Ltd, a security company in Nairobi, Kenya: services, a blog and a contact section. It is built with React 18, TypeScript, Vite 5, Tailwind CSS, shadcn/ui and anime.js.
 
----
+## Start it on your computer
 
-## About
-
-JSecurity is Nairobi's leading integrated security provider — combining physical guards, cybersecurity, AI-powered surveillance, executive protection, forensics, and consulting under a single roof.
-
-- **PSRA Licensed** — fully compliant with Kenya's Private Security Regulatory Authority
-- **24/7 Monitoring** — real-time threat detection and response
-- **15-Minute Response SLA** — rapid deployment across Nairobi
-- **500+ Clients** — trusted by banks, hospitals, schools, and embassies
-
-## Services
-
-| Service | Description |
-|---------|-------------|
-| Physical Security | Elite-trained on-site guards and access control |
-| Cybersecurity | Penetration testing, network defense, zero trust |
-| CCTV & Surveillance | AI-powered cameras with real-time analytics |
-| Executive Protection | Discrete close protection for VIPs |
-| Emergency Response | 15-minute rapid deployment teams |
-| Forensics | Digital and physical investigation services |
-| Agentic Security | Autonomous AI threat detection and response |
-| Security Consulting | Risk assessments and compliance advisory |
-| Network Services | Enterprise network design and hardening |
-
-## Tech Stack
-
-### Frontend
-
-| Layer | Technology |
-|-------|-----------|
-| Framework | React 18 + TypeScript |
-| Build | Vite 5 |
-| Styling | Tailwind CSS + shadcn/ui |
-| Animation | anime.js + Aceternity UI |
-| Typography | Playfair Display (headings) · DM Mono (body) · Calibri (brand) |
-| Validation | Zod |
-
-### Backend
-
-| Layer | Technology |
-|-------|-----------|
-| Framework | FastAPI (Python) |
-| Database | PostgreSQL (Supabase) |
-| Auth | JWT + TOTP MFA |
-| ORM | SQLAlchemy |
-
----
-
-## Local Development
-
-### Frontend
+You need Node.js 20 or newer.
 
 ```sh
-# Install dependencies
-npm install
-
-# Start dev server (localhost:8080)
-npm run dev
+npm ci
+npm run dev      # opens on http://localhost:8080
 ```
 
-### Backend
+Other commands:
 
 ```sh
-cd backend
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure environment
-cp .env.example .env
-# Update DATABASE_URL, SECRET_KEY, FRONTEND_URL in .env
-
-# Run development server
-python run.py
+npm test         # all tests, also checks the settings below
+npm run lint     # code style
+npm run build    # finished website in dist/
+npm run preview  # shows the finished website
 ```
 
-API available at `http://localhost:8000` — Swagger docs at `http://localhost:8000/docs`
+## What to fill in
 
-## Production Build
+Everything the company has to decide is in three files. Anything left empty or unconfirmed is hidden from visitors. Run `npm test` after a change: it tells you when a value cannot work.
+
+| File | What is in it |
+|------|---------------|
+| `src/content/site.ts` | Phone, WhatsApp, email, main address of the website, newsletter link, review links |
+| `src/content/claims.ts` | Numbers, licences and promises. Set `confirmed: true` only for what the company can prove |
+| `src/content/reviews.ts` | Client reviews and ratings. Set `confirmed: true` only with the client's consent |
+
+`url` in `site.ts` is the one main address. Search engines and the preview picture of shared links use it. Change it when the website moves to its own domain.
+
+The articles are in `src/lib/blogData.ts`, each with its sources. The privacy policy and the terms are in `src/pages/Privacy.tsx` and `src/pages/Terms.tsx`.
+
+## Contact form
+
+The form uses the first of these that is filled in:
+
+1. **A form service**, when `VITE_FORM_ENDPOINT` is set. Any service that takes a JSON POST works, for example Formspree (`https://formspree.io/f/<form id>`) or Web3Forms (`https://api.web3forms.com/submit?access_key=<access key>`). The visitor sees "sent" only after the service has accepted the message.
+2. **WhatsApp**, when a WhatsApp number is set. WhatsApp opens with the finished message, and the visitor presses send there.
+3. **Email**, when an email address is set. The visitor's email app opens with the finished message.
+
+With none of them there is no form. If there is a phone number, it is shown. Otherwise the section says that contact details will follow.
+
+For your own computer, copy `.env.example` to `.env.local`. Online, set the variable at your host and deploy again. The value becomes part of the public website, so never put a secret there.
+
+## Put it online
+
+Build command `npm run build`, folder `dist`. Settings for Vercel (`vercel.json`) and Netlify (`netlify.toml`) are included, so that every page address also works when it is opened directly.
+
+## Admin area
+
+The screens under `/login` and `/admin` need a server that is not part of this repository. The website works without it, and changes made there do not appear on the website. To look at the screens with sample data that is gone after a reload, start with:
 
 ```sh
-npm run build
+VITE_USE_MOCK=true npm run dev
 ```
-
-Output in `dist/` — deploy to any static host (Vercel, Netlify, Cloudflare Pages).
-
----
-
-## Backend API
-
-### Authentication Flow
-
-```http
-POST /api/v1/auth/login
-POST /api/v1/auth/mfa/setup
-POST /api/v1/auth/mfa/verify
-POST /api/v1/auth/refresh
-```
-
-### Role-Based Access Control
-
-| Role | Capabilities |
-|------|-------------|
-| SUPER_ADMIN | Everything including user management |
-| ADMIN | All content CRUD + audit logs |
-| EDITOR | Create/edit own content only |
-
-### Database Schema
-
-Key tables: `users`, `blog_posts`, `reviews`, `team_members`, `services`, `audit_logs`
-
-### Environment Variables
-
-```
-DATABASE_URL          - PostgreSQL connection string
-SECRET_KEY           - JWT secret key (min 32 chars)
-ALGORITHM            - JWT algorithm (default: HS256)
-ACCESS_TOKEN_EXPIRE_MINUTES - Token expiry (default: 30)
-REFRESH_TOKEN_EXPIRE_DAYS   - Refresh token expiry (default: 7)
-FRONTEND_URL         - Frontend URL for CORS
-ENVIRONMENT          - development/production
-DEBUG                - True/False
-```
-
----
-
-## Contact
-
-- **Email**: info@jsecurity.co.ke
-- **Phone**: +254 700 000 000
-- **Location**: Nairobi, Kenya
-
----
-
-© 2025 JSecurity Ltd. All rights reserved.
