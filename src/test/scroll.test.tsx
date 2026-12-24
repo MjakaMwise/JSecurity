@@ -76,6 +76,38 @@ describe("where a page opens", () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
+  describe("while the page is still growing", () => {
+    let grow: () => void;
+    beforeEach(() => {
+      vi.stubGlobal("ResizeObserver", class {
+        connected = true;
+        constructor(changed: () => void) { grow = () => { if (this.connected) changed(); }; }
+        observe() {}
+        disconnect() { this.connected = false; }
+      });
+      open("/blog");
+      click("services");
+      scrollIntoView.mockClear();
+    });
+
+    it("keeps the section in place", () => {
+      grow();
+      expect(scrollIntoView.mock.contexts).toEqual([document.getElementById("services")]);
+    });
+
+    it("lets the visitor scroll away", () => {
+      fireEvent.wheel(window);
+      grow();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("lets go when another page opens", () => {
+      click("blog");
+      grow();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+  });
+
   it("opens at the top when the section does not exist", () => {
     open("/#%nothing");
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: "auto" });

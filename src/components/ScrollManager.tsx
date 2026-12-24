@@ -30,6 +30,27 @@ const goToSection = (id: string, smooth: boolean): boolean => {
   return true;
 };
 
+const SETTLING = 5_000;
+const VISITOR_MOVES = ["wheel", "touchstart", "pointerdown", "keydown"];
+
+/**
+ * Lettering and texts from the server arrive a moment after the page and push the section away.
+ * Not every browser corrects that itself. The section is held in place until the visitor does something.
+ * Returns the function that lets go of it.
+ */
+const holdSection = (id: string): (() => void) => {
+  const observer = new ResizeObserver(() => document.getElementById(id)?.scrollIntoView({ behavior: "auto" }));
+  const letGo = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    VISITOR_MOVES.forEach((move) => window.removeEventListener(move, letGo));
+  };
+  const timer = setTimeout(letGo, SETTLING);
+  VISITOR_MOVES.forEach((move) => window.addEventListener(move, letGo, { passive: true }));
+  observer.observe(document.body);
+  return letGo;
+};
+
 /**
  * Puts the visitor at the right place whenever the address changes:
  * a new page opens at the top, a link with #section opens at that section,
@@ -75,7 +96,8 @@ const ScrollManager = () => {
 
     const samePage = before?.pathname === location.pathname;
     const id = location.hash.slice(1);
-    if (id && goToSection(id, samePage)) return;
+    // On the same page the way there is animated, and everything has its place already.
+    if (id && goToSection(id, samePage)) return samePage ? undefined : holdSection(id);
     if (samePage && before.search !== location.search) {
       positions.current[entry] = window.scrollY; // a filter changed, the page stays where it is
       return;
