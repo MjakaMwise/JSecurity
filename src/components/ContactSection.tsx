@@ -1,48 +1,266 @@
 import { useRef, useState } from "react";
-import { Mail, Phone, MapPin, Send, User, Building, MessageSquare } from "lucide-react";
+import { Building, Copy, Mail, MapPin, MessageCircle, MessageSquare, Phone, Send, User } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { site } from "@/content/site";
+import {
+  canBeReached,
+  composeMessage,
+  getContactWays,
+  getFormEndpoint,
+  getFormMode,
+  messageLink,
+  sendToFormService,
+} from "@/lib/contact";
+import type { ContactMessage, FormMode, SendResult } from "@/lib/contact";
 import { z } from "zod";
 
-const contactSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(100),
-  email: z.string().trim().email("Invalid email address").max(255),
-  phone: z.string().trim().max(20).optional(),
-  company: z.string().trim().max(100).optional(),
-  message: z.string().trim().min(1, "Message is required").max(2000),
-});
+const contactSchema = (mode: FormMode) =>
+  z.object({
+    name: z.string().trim().min(1, "Please enter your name").max(100, "Please use a shorter name"),
+    // WhatsApp and email show us where to answer. A form service does not, so it needs an address.
+    email: z
+      .string()
+      .trim()
+      .max(255, "Please use a shorter email address")
+      .refine((value) => value !== "" || mode !== "service", "Please enter your email address, so we can answer you")
+      .refine((value) => value === "" || z.string().email().safeParse(value).success, "Please check the email address"),
+    phone: z
+      .string()
+      .trim()
+      .max(30, "Please check the phone number")
+      .refine((value) => value === "" || value.replace(/\D/g, "").length >= 7, "Please check the phone number"),
+    company: z.string().trim().max(100, "Please use a shorter company name"),
+    message: z.string().trim().min(1, "Please tell us what you need").max(2000, "Please use 2000 characters at most"),
+  });
 
-type ContactForm = z.infer<typeof contactSchema>;
+type Errors = Partial<Record<keyof ContactMessage, string>>;
 
-const ContactSection = () => {
-  const [form, setForm] = useState<ContactForm>({ name: "", email: "", phone: "", company: "", message: "" });
-  const [errors, setErrors] = useState<Partial<Record<keyof ContactForm, string>>>({});
-  const [submitted, setSubmitted] = useState(false);
+const emptyForm: ContactMessage = { name: "", email: "", phone: "", company: "", message: "" };
 
-  const handleChange = (field: keyof ContactForm, value: string) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
+const submitText: Record<NonNullable<FormMode>, string> = {
+  service: "Request Free Assessment",
+  whatsapp: "Send with WhatsApp",
+  email: "Send by Email",
+};
+
+const inputStyle = "w-full rounded-lg text-sm pl-10 pr-4 placeholder:text-muted-foreground focus:outline-none focus:ring-1";
+
+interface FieldProps {
+  icon: LucideIcon;
+  name: keyof ContactMessage;
+  label: string;
+  type?: string;
+  autoComplete?: string;
+  maxLength: number;
+  value: string;
+  error?: string;
+  onChange: (name: keyof ContactMessage, value: string) => void;
+}
+
+const Field = ({ icon: Icon, name, label, type = "text", autoComplete, maxLength, value, error, onChange }: FieldProps) => {
+  const shared = {
+    id: `contact-${name}`,
+    name,
+    placeholder: label,
+    maxLength,
+    value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(name, e.target.value),
+    "aria-invalid": Boolean(error),
+    "aria-describedby": error ? `contact-${name}-error` : undefined,
+    style: { background: "#0F2050", border: `1px solid ${error ? "#f87171" : "rgba(0,212,255,0.15)"}`, color: "#FFFFFF" },
+  };
+  const isMessage = name === "message";
+
+  return (
+    <div>
+      <label htmlFor={shared.id} className="sr-only">{label}</label>
+      <div className="relative">
+        <Icon className={`absolute left-3 w-4 h-4 ${isMessage ? "top-3" : "top-1/2 -translate-y-1/2"}`} style={{ color: "#008CBF" }} />
+        {isMessage ? (
+          <textarea {...shared} rows={4} className={`${inputStyle} py-3 resize-none`} />
+        ) : (
+          <input {...shared} type={type} autoComplete={autoComplete} className={`${inputStyle} h-11`} />
+        )}
+      </div>
+      {error && <p id={shared["aria-describedby"]} className="text-xs mt-1" style={{ color: "#f87171" }}>{error}</p>}
+    </div>
+  );
+};
+
+/** Says what really happened to the message, and offers another way when it may not have arrived. */
+const Outcome = ({ mode, result, form }: { mode: NonNullable<FormMode>; result: SendResult | "opened"; form: ContactMessage }) => {
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  const ways = getContactWays();
+
+  if (result === "sent") {
+    return (
+      <div className="p-3 rounded-lg text-sm text-center" style={{ background: "rgba(72,187,120,0.1)", border: "1px solid rgba(72,187,120,0.3)", color: "#48BB78" }}>
+        Thank you. Your message was sent to JSecurity.
+      </div>
+    );
+  }
+
+  const text = {
+    opened: mode === "whatsapp"
+      ? "WhatsApp opens with your message. Press send there. If nothing opened, use one of these:"
+      : "Your email app opens with your message. Press send there. If nothing opened, use one of these:",
+    refused: "Your message was not sent. Your text is still here. You can use one of these instead:",
+    "no-answer": "We got no answer, so your message may not have arrived. Your text is still here. Please try again, or use one of these:",
+  }[result];
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(composeMessage(form));
+      setCopied("yes");
+    } catch {
+      setCopied("no");
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const linkStyle = "inline-flex items-center gap-1.5 text-sm underline underline-offset-4 hover:text-cyan";
+
+  return (
+    <div className="p-4 rounded-lg text-sm space-y-3" style={{ background: "#0F2050", border: "1px solid rgba(0,212,255,0.3)", color: "#FFFFFF" }}>
+      <p>{text}</p>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {ways.whatsapp && (
+          <a href={messageLink("whatsapp", form)} target="_blank" rel="noopener noreferrer" className={linkStyle}>
+            <MessageCircle className="w-4 h-4" /> Open WhatsApp
+          </a>
+        )}
+        {ways.email && (
+          <a href={messageLink("email", form)} className={linkStyle}>
+            <Mail className="w-4 h-4" /> Write an email
+          </a>
+        )}
+        {ways.phone && (
+          <a href={ways.phone.href} className={linkStyle}>
+            <Phone className="w-4 h-4" /> Call {ways.phone.label}
+          </a>
+        )}
+        <button type="button" onClick={copy} className={linkStyle}>
+          <Copy className="w-4 h-4" /> Copy the message
+        </button>
+      </div>
+      {copied === "yes" && <p style={{ color: "#48BB78" }}>Copied. You can paste it anywhere now.</p>}
+      {copied === "no" && <p style={{ color: "#f87171" }}>Copying did not work here. Please mark your text in the form and copy it yourself.</p>}
+    </div>
+  );
+};
+
+const ContactForm = ({ mode }: { mode: NonNullable<FormMode> }) => {
+  const [form, setForm] = useState<ContactMessage>(emptyForm);
+  const [errors, setErrors] = useState<Errors>({});
+  const [result, setResult] = useState<SendResult | "opened" | null>(null);
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false);
+  const trap = useRef<HTMLInputElement>(null);
+
+  const handleChange = (field: keyof ContactMessage, value: string) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setResult(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const result = contactSchema.safeParse(form);
-    if (!result.success) {
-      const fieldErrors: Partial<Record<keyof ContactForm, string>> = {};
-      result.error.errors.forEach((err) => {
-        const field = err.path[0] as keyof ContactForm;
-        if (!fieldErrors[field]) fieldErrors[field] = err.message;
+    if (busy.current) return;
+
+    const checked = contactSchema(mode).safeParse(form);
+    if (!checked.success) {
+      const found: Errors = {};
+      checked.error.errors.forEach((err) => {
+        const field = err.path[0] as keyof ContactMessage;
+        if (!found[field]) found[field] = err.message;
       });
-      setErrors(fieldErrors);
+      setErrors(found);
+      setResult(null);
+      const first = Object.keys(emptyForm).find((field) => found[field as keyof ContactMessage]);
+      (e.currentTarget.elements.namedItem(first ?? "") as HTMLElement | null)?.focus();
       return;
     }
-    setSubmitted(true);
-    setForm({ name: "", email: "", phone: "", company: "", message: "" });
-    setTimeout(() => setSubmitted(false), 5000);
+    const message = checked.data as ContactMessage;
+
+    busy.current = true;
+    if (mode === "service") {
+      setSending(true);
+      setResult(null);
+      // Only robots fill in the hidden field.
+      const answer = trap.current?.value ? "refused" : await sendToFormService(getFormEndpoint(), message);
+      if (answer === "sent") setForm(emptyForm);
+      setResult(answer);
+      setSending(false);
+      busy.current = false;
+    } else {
+      const link = messageLink(mode, message);
+      if (mode === "whatsapp") window.open(link, "_blank", "noopener,noreferrer");
+      else window.location.href = link;
+      setResult("opened");
+      // A double click must not open WhatsApp twice.
+      setTimeout(() => { busy.current = false; }, 1000);
+    }
   };
 
-  const inputStyle = "w-full h-11 px-4 rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1";
+  const field = (name: keyof ContactMessage) => ({ name, value: form[name], error: errors[name], onChange: handleChange });
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="glass-card p-6 space-y-4" aria-label="Request a free assessment">
+      <fieldset disabled={sending} className="space-y-4">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field {...field("name")} icon={User} label="Your Name *" autoComplete="name" maxLength={100} />
+          <Field
+            {...field("email")}
+            icon={Mail}
+            label={mode === "service" ? "Email Address *" : "Email (optional)"}
+            type="email"
+            autoComplete="email"
+            maxLength={255}
+          />
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field {...field("phone")} icon={Phone} label="Phone (optional)" type="tel" autoComplete="tel" maxLength={30} />
+          <Field {...field("company")} icon={Building} label="Company (optional)" autoComplete="organization" maxLength={100} />
+        </div>
+        <Field {...field("message")} icon={MessageSquare} label="Describe your security needs *" maxLength={2000} />
+      </fieldset>
+
+      {mode === "service" && (
+        <div aria-hidden="true" className="absolute -left-[9999px]">
+          <input ref={trap} type="text" name="website" tabIndex={-1} autoComplete="off" />
+        </div>
+      )}
+
+      <Button type="submit" className="w-full gap-2" size="lg" disabled={sending} style={{ background: "#00D4FF", color: "#07122E" }}>
+        {mode === "whatsapp" ? <MessageCircle className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+        {sending ? "Sending..." : submitText[mode]}
+      </Button>
+
+      <div role="status">
+        {result ? (
+          <Outcome key={result} mode={mode} result={result} form={form} />
+        ) : (
+          <p className="text-xs text-center" style={{ color: "#B0BED1" }}>
+            {mode === "whatsapp" && "WhatsApp opens with your message. You press send there."}
+            {mode === "email" && "Your email app opens with your message. You press send there."}
+          </p>
+        )}
+      </div>
+    </form>
+  );
+};
+
+const ContactSection = () => {
+  const ways = getContactWays();
+  const mode = getFormMode();
+  const reachable = canBeReached();
+
+  const details = [
+    { icon: MessageCircle, title: "WhatsApp", way: ways.whatsapp },
+    { icon: Phone, title: "Phone", way: ways.phone },
+    { icon: Mail, title: "Email", way: ways.email },
+    { icon: MapPin, title: "Location", way: { label: site.location, href: "" } },
+  ].filter((item) => item.way !== null);
 
   return (
     <section id="contact" className="section-padding" style={{ background: "#0D1B45" }}>
@@ -52,137 +270,45 @@ const ContactSection = () => {
           <h2 className="text-3xl md:text-4xl font-display font-black leading-tight" style={{ color: "#FFFFFF" }}>
             Ready to Secure<br /><em className="font-normal italic" style={{ color: "#00D4FF" }}>Your World</em>?
           </h2>
-          <p className="mt-3 max-w-lg mx-auto" style={{ color: "#B0BED1" }}>
-            Get a free, no-obligation security site assessment. Our team responds within 2 hours.
-          </p>
+          {reachable && (
+            <p className="mt-3 max-w-lg mx-auto" style={{ color: "#B0BED1" }}>
+              Get a free, no-obligation security site assessment.
+            </p>
+          )}
         </div>
 
-        <div className="grid md:grid-cols-2 gap-8">
-          {/* Contact Info */}
-          <div className="space-y-6">
-            <div className="glass-card p-6 space-y-5">
-              {[
-                { icon: Mail, label: "Email", value: "info@jsecurity.co.ke", href: "mailto:info@jsecurity.co.ke" },
-                { icon: Phone, label: "Phone", value: "+254 700 000 000", href: "tel:+254700000000" },
-                { icon: MapPin, label: "Location", value: "Nairobi, Kenya", href: undefined },
-              ].map((item) => (
-                <div key={item.label} className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-                    style={{ background: "rgba(0,212,255,0.1)", border: "1px solid rgba(0,212,255,0.15)" }}>
-                    <item.icon className="w-5 h-5" style={{ color: "#00D4FF" }} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-0.5" style={{ color: "#008CBF" }}>{item.label}</div>
-                    {item.href ? (
-                      <a href={item.href} className="text-sm hover:text-cyan transition-colors" style={{ color: "#FFFFFF" }}>
-                        {item.value}
-                      </a>
-                    ) : (
-                      <span className="text-sm" style={{ color: "#FFFFFF" }}>{item.value}</span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="glass-card p-6">
-              <div className="text-sm font-display font-semibold mb-2" style={{ color: "#FFFFFF" }}>Response SLA</div>
-              <div className="text-xs" style={{ color: "#B0BED1" }}>
-                Assessment requests receive a response within <span style={{ color: "#00D4FF" }}>2 hours</span> during business hours.
-                Emergency requests are handled <span style={{ color: "#00D4FF" }}>24/7</span>.
-              </div>
-            </div>
+        {!reachable && (
+          <div className="glass-card p-8 max-w-xl mx-auto text-center">
+            <h3 className="text-lg font-display font-semibold mb-3" style={{ color: "#FFFFFF" }}>Our contact details will follow</h3>
+            <p className="text-sm leading-relaxed" style={{ color: "#B0BED1" }}>
+              We are still setting up our phone number, WhatsApp and email address.
+              You will find them here as soon as you can reach us on them.
+            </p>
           </div>
+        )}
 
-          {/* Contact Form */}
-          <form onSubmit={handleSubmit} className="glass-card p-6 space-y-4">
-            {submitted && (
-              <div className="p-3 rounded-lg text-sm text-center" style={{ background: "rgba(72,187,120,0.1)", border: "1px solid rgba(72,187,120,0.3)", color: "#48BB78" }}>
-                Message sent successfully! We'll respond within 2 hours.
-              </div>
-            )}
-
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "#008CBF" }} />
-                  <input
-                    type="text"
-                    placeholder="Your Name *"
-                    value={form.name}
-                    onChange={(e) => handleChange("name", e.target.value)}
-                    className={inputStyle}
-                    style={{ background: "#0F2050", border: `1px solid ${errors.name ? "#f87171" : "rgba(0,212,255,0.15)"}`, paddingLeft: "2.5rem", color: "#FFFFFF" }}
-                  />
+        <div className={mode ? "grid md:grid-cols-2 gap-8" : "max-w-xl mx-auto mt-8"}>
+          <div className="glass-card p-6 space-y-5 self-start">
+            {details.map((item) => (
+              <div key={item.title} className="flex items-start gap-4">
+                <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{ background: "rgba(0,212,255,0.1)", border: "1px solid rgba(0,212,255,0.15)" }}>
+                  <item.icon className="w-5 h-5" style={{ color: "#00D4FF" }} />
                 </div>
-                {errors.name && <p className="text-xs mt-1" style={{ color: "#f87171" }}>{errors.name}</p>}
-              </div>
-              <div>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "#008CBF" }} />
-                  <input
-                    type="email"
-                    placeholder="Email Address *"
-                    value={form.email}
-                    onChange={(e) => handleChange("email", e.target.value)}
-                    className={inputStyle}
-                    style={{ background: "#0F2050", border: `1px solid ${errors.email ? "#f87171" : "rgba(0,212,255,0.15)"}`, paddingLeft: "2.5rem", color: "#FFFFFF" }}
-                  />
+                <div className="min-w-0">
+                  <div className="text-xs font-medium mb-0.5" style={{ color: "#008CBF" }}>{item.title}</div>
+                  {item.way.href ? (
+                    <a href={item.way.href} className="text-sm break-words hover:text-cyan transition-colors" style={{ color: "#FFFFFF" }}>
+                      {item.way.label}
+                    </a>
+                  ) : (
+                    <span className="text-sm" style={{ color: "#FFFFFF" }}>{item.way.label}</span>
+                  )}
                 </div>
-                {errors.email && <p className="text-xs mt-1" style={{ color: "#f87171" }}>{errors.email}</p>}
               </div>
-            </div>
-
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "#008CBF" }} />
-                <input
-                  type="tel"
-                  placeholder="Phone (optional)"
-                  value={form.phone}
-                  onChange={(e) => handleChange("phone", e.target.value)}
-                  className={inputStyle}
-                  style={{ background: "#0F2050", border: "1px solid rgba(0,212,255,0.15)", paddingLeft: "2.5rem", color: "#FFFFFF" }}
-                />
-              </div>
-              <div className="relative">
-                <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "#008CBF" }} />
-                <input
-                  type="text"
-                  placeholder="Company (optional)"
-                  value={form.company}
-                  onChange={(e) => handleChange("company", e.target.value)}
-                  className={inputStyle}
-                  style={{ background: "#0F2050", border: "1px solid rgba(0,212,255,0.15)", paddingLeft: "2.5rem", color: "#FFFFFF" }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="relative">
-                <MessageSquare className="absolute left-3 top-3 w-4 h-4" style={{ color: "#008CBF" }} />
-                <textarea
-                  placeholder="Describe your security needs *"
-                  rows={4}
-                  value={form.message}
-                  onChange={(e) => handleChange("message", e.target.value)}
-                  className="w-full px-4 pt-3 pb-3 rounded-lg text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 resize-none"
-                  style={{ background: "#0F2050", border: `1px solid ${errors.message ? "#f87171" : "rgba(0,212,255,0.15)"}`, paddingLeft: "2.5rem", color: "#FFFFFF" }}
-                />
-              </div>
-              {errors.message && <p className="text-xs mt-1" style={{ color: "#f87171" }}>{errors.message}</p>}
-            </div>
-
-            <Button
-              type="submit"
-              className="w-full gap-2"
-              size="lg"
-              style={{ background: "#00D4FF", color: "#07122E" }}
-            >
-              <Send className="w-4 h-4" />
-              Request Free Assessment
-            </Button>
-          </form>
+            ))}
+          </div>
+          {mode && <ContactForm mode={mode} />}
         </div>
       </div>
     </section>
