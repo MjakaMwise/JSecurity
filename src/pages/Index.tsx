@@ -11,6 +11,7 @@ import CardHoverEffect from "@/components/aceternity/CardHoverEffect";
 import CCTVAnimation from "@/components/CCTVAnimation";
 import ContactSection from "@/components/ContactSection";
 import { industryEntries } from "@/components/SvgIcons";
+import { canBeReached } from "@/lib/contact";
 
 const services = [
   { icon: <Shield className="w-8 h-8" />, title: "Physical Security", description: "Elite-trained guards providing comprehensive on-site protection for your premises.", tag: "On-site Protection" },
@@ -101,12 +102,13 @@ const Index = () => {
             Integrated physical + digital security for businesses and individuals across Kenya. One partner. Total protection.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
-            <Link to="/#contact">
-              <Button size="lg" style={{ background: "#00D4FF", color: "#07122E", border: "1px solid #00D4FF" }}>
-                Request Free Assessment
-              </Button>
-            </Link>
-
+            <Button asChild size="lg" style={{ background: "#00D4FF", color: "#07122E", border: "1px solid #00D4FF" }}>
+              {canBeReached() ? (
+                <Link to="/#contact">Request Free Assessment</Link>
+              ) : (
+                <Link to="/#services">See Our Services</Link>
+              )}
+            </Button>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {stats.map((s) => (

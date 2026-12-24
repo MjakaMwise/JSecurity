@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import LoadingScreen from "@/components/LoadingScreen";
+import ScrollManager from "@/components/ScrollManager";
 import Index from "./pages/Index.tsx";
 import Blog from "./pages/Blog.tsx";
 import BlogDetail from "./pages/BlogDetail.tsx";
@@ -40,6 +41,7 @@ const App = () => {
         <Sonner />
         {loading && <LoadingScreen onComplete={() => setLoading(false)} />}
         <BrowserRouter>
+          <ScrollManager />
           <AuthProvider>
             <Routes>
               {/* Public Routes */}

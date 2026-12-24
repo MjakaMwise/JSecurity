@@ -44,7 +44,7 @@ const submitText: Record<NonNullable<FormMode>, string> = {
   email: "Send by Email",
 };
 
-const inputStyle = "w-full rounded-lg text-sm pl-10 pr-4 placeholder:text-muted-foreground focus:outline-none focus:ring-1";
+const inputStyle = "w-full rounded-lg text-sm pl-10 pr-2 placeholder:text-muted-foreground focus:outline-none focus:ring-1";
 
 interface FieldProps {
   icon: LucideIcon;
@@ -206,8 +206,8 @@ const ContactForm = ({ mode }: { mode: NonNullable<FormMode> }) => {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="glass-card p-6 space-y-4" aria-label="Request a free assessment">
-      <fieldset disabled={sending} className="space-y-4">
-        <div className="grid sm:grid-cols-2 gap-4">
+      <fieldset disabled={sending} className="min-w-0 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field {...field("name")} icon={User} label="Your Name *" autoComplete="name" maxLength={100} />
           <Field
             {...field("email")}
@@ -218,7 +218,7 @@ const ContactForm = ({ mode }: { mode: NonNullable<FormMode> }) => {
             maxLength={255}
           />
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field {...field("phone")} icon={Phone} label="Phone (optional)" type="tel" autoComplete="tel" maxLength={30} />
           <Field {...field("company")} icon={Building} label="Company (optional)" autoComplete="organization" maxLength={100} />
         </div>
@@ -287,7 +287,7 @@ const ContactSection = () => {
           </div>
         )}
 
-        <div className={mode ? "grid md:grid-cols-2 gap-8" : "max-w-xl mx-auto mt-8"}>
+        <div className={mode ? "grid grid-cols-1 md:grid-cols-2 gap-8" : "max-w-xl mx-auto mt-8"}>
           <div className="glass-card p-6 space-y-5 self-start">
             {details.map((item) => (
               <div key={item.title} className="flex items-start gap-4">

@@ -49,8 +49,10 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
-    scroll-padding-top: 4rem;
+    scroll-padding-top: 4rem; /* height of the fixed menu */
+  }
+  section[tabindex="-1"] {
+    outline: none;
   }
   * {
     @apply border-border;

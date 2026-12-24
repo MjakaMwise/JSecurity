@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { animate } from "animejs";
+import { canBeReached } from "@/lib/contact";
 
 const navLinks = [
   { label: "Services", href: "/#services" },
@@ -16,7 +17,6 @@ const navLinks = [
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const location = useLocation();
   const navigate = useNavigate();
   const navRef = useRef<HTMLElement>(null);
   const clickCountRef = useRef(0);
@@ -37,15 +37,7 @@ const Navbar = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const handleNavClick = (href: string) => {
-    setMobileOpen(false);
-    if (href.startsWith("/#")) {
-      const id = href.slice(2);
-      if (location.pathname === "/") {
-        document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-      }
-    }
-  };
+  const closeMenu = () => setMobileOpen(false);
 
   useEffect(() => {
     if (mobileOpen && navRef.current) {
@@ -80,7 +72,6 @@ const Navbar = () => {
             <Link
               key={link.label}
               to={link.href}
-              onClick={() => handleNavClick(link.href)}
               className="text-xs font-mono tracking-wider transition-colors duration-200 hover:text-cyan"
               style={{ color: "#B0BED1" }}
             >
@@ -89,21 +80,18 @@ const Navbar = () => {
           ))}
         </div>
 
-        <div className="hidden md:block">
-          <Link to="/#contact" onClick={() => handleNavClick("/#contact")}>
-            <Button
-              variant="cta"
-              size="sm"
-              style={{ background: "#00D4FF", color: "#07122E" }}
-            >
-              Get a Free Assessment
-            </Button>
-          </Link>
-        </div>
+        {canBeReached() && (
+          <Button asChild variant="cta" size="sm" className="hidden md:inline-flex" style={{ background: "#00D4FF", color: "#07122E" }}>
+            <Link to="/#contact">Get a Free Assessment</Link>
+          </Button>
+        )}
 
         <button
-          className="md:hidden"
+          type="button"
+          className="md:hidden p-2 -mr-2"
           style={{ color: "#FFFFFF" }}
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          aria-expanded={mobileOpen}
           onClick={() => setMobileOpen(!mobileOpen)}
         >
           {mobileOpen ? <X size={24} /> : <Menu size={24} />}
@@ -116,23 +104,24 @@ const Navbar = () => {
             <Link
               key={link.label}
               to={link.href}
-              onClick={() => handleNavClick(link.href)}
+              onClick={closeMenu}
               className="mobile-link block py-3 text-sm transition-colors hover:text-cyan"
               style={{ color: "#B0BED1", opacity: 0 }}
             >
               {link.label}
             </Link>
           ))}
-          <Link to="/#contact" onClick={() => handleNavClick("/#contact")} className="block mt-2">
+          {canBeReached() && (
             <Button
+              asChild
               variant="cta"
               size="sm"
-              className="w-full mobile-link"
+              className="mobile-link w-full mt-2"
               style={{ background: "#00D4FF", color: "#07122E", opacity: 0 }}
             >
-              Get a Free Assessment
+              <Link to="/#contact" onClick={closeMenu}>Get a Free Assessment</Link>
             </Button>
-          </Link>
+          )}
         </div>
       )}
     </nav>

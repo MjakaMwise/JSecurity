@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 interface TypewriterEffectProps {
   words: { text: string; className?: string }[];
@@ -7,48 +7,44 @@ interface TypewriterEffectProps {
 }
 
 const TypewriterEffect = ({ words, className = "", cursorClassName = "" }: TypewriterEffectProps) => {
-  const [displayedText, setDisplayedText] = useState("");
-  const [wordIndex, setWordIndex] = useState(0);
-  const [charIndex, setCharIndex] = useState(0);
-  const [done, setDone] = useState(false);
+  const length = words.map((w) => w.text).join(" ").length;
+  const [typed, setTyped] = useState(0);
+  const done = typed >= length;
 
   useEffect(() => {
     if (done) return;
-    const fullText = words.map(w => w.text).join(" ");
-    if (charIndex < fullText.length) {
-      const timeout = setTimeout(() => {
-        setDisplayedText(fullText.slice(0, charIndex + 1));
-        setCharIndex(charIndex + 1);
-      }, 50);
-      return () => clearTimeout(timeout);
-    } else {
-      setDone(true);
-    }
-  }, [charIndex, done, words]);
+    const timeout = setTimeout(() => setTyped(typed + 1), 50);
+    return () => clearTimeout(timeout);
+  }, [typed, done]);
 
-  // Map displayed text back to styled spans
-  const renderText = () => {
-    let pos = 0;
-    return words.map((word, i) => {
-      const start = pos;
-      const end = pos + word.text.length;
-      pos = end + 1; // +1 for space
-      const displayed = displayedText.slice(start, Math.min(end, displayedText.length));
-      const space = i < words.length - 1 && displayedText.length > end ? " " : "";
-      return (
-        <span key={i} className={word.className}>
-          {displayed}{space}
-        </span>
-      );
-    });
-  };
-
-  return (
-    <span className={className}>
-      {renderText()}
-      <span className={`inline-block w-[3px] h-[1em] ml-1 align-middle ${cursorClassName} ${done ? "animate-pulse" : ""}`}
+  const cursor = (
+    <span className="relative">
+      <span
+        className={`absolute left-1 top-1/2 -translate-y-1/2 w-[3px] h-[1em] ${cursorClassName} ${done ? "animate-pulse" : ""}`}
         style={{ background: "#00D4FF" }}
       />
+    </span>
+  );
+
+  // The whole text is there from the start and only invisible, so nothing below it moves while it is typed.
+  let start = 0;
+  return (
+    <span className={className}>
+      {words.map((word, i) => {
+        const shown = Math.min(Math.max(typed - start, 0), word.text.length);
+        const isTyping = typed >= start && typed <= start + word.text.length;
+        start += word.text.length + 1; // +1 for the space
+        return (
+          <span key={i}>
+            <span className={word.className}>
+              {word.text.slice(0, shown)}
+              {isTyping && cursor}
+              {shown < word.text.length && <span className="opacity-0">{word.text.slice(shown)}</span>}
+            </span>
+            {i < words.length - 1 && " "}
+          </span>
+        );
+      })}
     </span>
   );
 };
