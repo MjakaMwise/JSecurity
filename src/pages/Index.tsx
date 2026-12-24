@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { animate, onScroll } from "animejs";
 
 import { Shield, Lock, Camera, ClipboardList, UserCheck, Siren, Microscope, Bot, Globe } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import TypewriterEffect from "@/components/aceternity/TypewriterEffect";
 import Spotlight from "@/components/aceternity/Spotlight";
@@ -13,6 +14,7 @@ import ContactSection from "@/components/ContactSection";
 import { industryEntries } from "@/components/SvgIcons";
 import { canBeReached } from "@/lib/contact";
 import { claims } from "@/content/claims";
+import { usePublicContent } from "@/lib/publicContent";
 import { usePageMeta } from "@/hooks/usePageMeta";
 
 // Claims are left out until the company has confirmed them, see src/content/claims.ts.
@@ -33,6 +35,29 @@ const getServices = () => [
   { icon: <Globe className="w-8 h-8" />, title: "Networking & Network Services", description: "Enterprise network design, implementation, and security hardening.", tag: "Network Infrastructure" },
 ];
 
+/** The categories of the admin area, see src/content/categories.ts. */
+const SERVICE_ICONS: Record<string, LucideIcon> = {
+  "AI & Automation": Bot,
+  "CCTV & Surveillance": Camera,
+  Consulting: ClipboardList,
+  Cybersecurity: Lock,
+  "Emergency Response": Siren,
+  "Executive Protection": UserCheck,
+  Forensics: Microscope,
+  Guarding: Shield,
+  Networking: Globe,
+};
+
+/** The services from the admin area, or the built-in ones as long as none is active there. */
+const useServices = () => {
+  const { items } = usePublicContent("services");
+  if (items.length === 0) return getServices();
+  return items.map(({ name, description, category, features }) => {
+    const Icon = SERVICE_ICONS[category] ?? Shield;
+    return { icon: <Icon className="w-8 h-8" />, title: name, description, tag: category, features };
+  });
+};
+
 const getReasons = () =>
   [
     { title: "Single Security Partner", desc: "Physical, digital, and consulting — all under one roof. No fragmented vendors." },
@@ -51,6 +76,8 @@ const getStats = () =>
 const Index = () => {
   const heroRef = useRef<HTMLDivElement>(null);
   const stats = getStats();
+  const services = useServices();
+  const { items: team } = usePublicContent("team");
   usePageMeta({
     title: "JSecurity Ltd — Your Safety. Our Mission. | Nairobi Security Services",
     description: "JSecurity Ltd provides integrated physical and digital security for businesses and individuals in Nairobi and across Kenya.",
@@ -147,9 +174,7 @@ const Index = () => {
             </h2>
           </div>
           <div className="reveal-item">
-            <CardHoverEffect
-              items={getServices()}
-            />
+            <CardHoverEffect items={services} />
           </div>
         </div>
       </section>
@@ -214,6 +239,32 @@ const Index = () => {
           </div>
         </div>
       </section>
+
+      {/* Team */}
+      {team.length > 0 && (
+        <section id="team" className="section-padding" style={{ background: "#0F2050" }}>
+          <div className="container mx-auto">
+            <div className="text-center mb-12">
+              <span className="badge-pill mb-4 inline-block">OUR TEAM</span>
+              <h2 className="text-3xl md:text-4xl font-display font-black leading-tight" style={{ color: "#FFFFFF" }}>
+                The People<br /><em className="font-normal italic" style={{ color: "#00D4FF" }}>Behind Your Safety</em>
+              </h2>
+            </div>
+            <div className="flex flex-wrap justify-center gap-6">
+              {team.map((member) => (
+                <div key={member.id} className="glass-card w-full p-6 sm:w-80">
+                  <h3 className="text-base font-display font-bold break-words" style={{ color: "#FFFFFF" }}>{member.name}</h3>
+                  <p className="text-sm mt-1" style={{ color: "#00D4FF" }}>{member.position}</p>
+                  <p className="text-xs mt-1" style={{ color: "#B0BED1" }}>{member.department}</p>
+                  {member.bio && (
+                    <p className="text-sm mt-4 font-light leading-relaxed whitespace-pre-line break-words" style={{ color: "#B0BED1" }}>{member.bio}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Contact */}
       <ContactSection />

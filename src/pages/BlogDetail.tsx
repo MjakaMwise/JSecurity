@@ -3,15 +3,23 @@ import { ArrowLeft, Calendar, User, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { site } from "@/content/site";
 import { usePageMeta } from "@/hooks/usePageMeta";
-import { blogPosts, getAuthor, getBlogPostById, getReadTime } from "@/lib/blogData";
+import { useArticles } from "@/lib/articles";
+import RichText from "@/components/RichText";
 import BackgroundBoxes from "@/components/aceternity/BackgroundBoxes";
+
+/** While the server has not answered we cannot know whether an article exists. */
+const MISSING: Partial<Record<string, { title: string; text: string }>> = {
+  loading: { title: "Loading…", text: "The article is on its way." },
+  failed: { title: "Article Not Loaded", text: "This article could not be loaded. Please check your connection and try again." },
+};
 
 const BlogDetail = () => {
   const { id } = useParams<{ id: string }>();
-  const post = getBlogPostById(Number(id));
+  const { articles, status, retry } = useArticles();
+  const post = articles.find((one) => one.id === id);
 
   usePageMeta({
-    title: `${post ? post.title : "Article not found"} | ${site.name}`,
+    title: `${post ? post.title : MISSING[status]?.title ?? "Article not found"} | ${site.name}`,
     description: post?.excerpt,
     noindex: !post,
   });
@@ -23,9 +31,12 @@ const BlogDetail = () => {
           <BackgroundBoxes />
           <div className="container mx-auto max-w-3xl relative z-10">
             <h1 className="text-4xl font-display font-black mb-4" style={{ color: "#FFFFFF" }}>
-              Post Not Found
+              {MISSING[status]?.title ?? "Post Not Found"}
             </h1>
-            <p className="mb-6" style={{ color: "#B0BED1" }}>The blog post you're looking for doesn't exist.</p>
+            <p className="mb-6" style={{ color: "#B0BED1" }}>{MISSING[status]?.text ?? "The blog post you're looking for doesn't exist."}</p>
+            {status === "failed" && (
+              <Button onClick={retry} style={{ background: "#00D4FF", color: "#07122E" }} className="font-semibold mr-3">Try Again</Button>
+            )}
             <Button asChild style={{ background: "#00D4FF", color: "#07122E" }} className="font-semibold">
               <Link to="/blog">← Back to Blog</Link>
             </Button>
@@ -36,7 +47,7 @@ const BlogDetail = () => {
   }
 
   // Get related posts (same category, different post)
-  const relatedPosts = blogPosts
+  const relatedPosts = articles
     .filter((p) => p.category === post.category && p.id !== post.id)
     .slice(0, 3);
 
@@ -70,7 +81,7 @@ const BlogDetail = () => {
           <div className="flex flex-wrap gap-6 mb-8 pb-8 border-b" style={{ borderColor: "rgba(0,212,255,0.15)" }}>
             <div className="flex items-center gap-2" style={{ color: "#008CBF" }}>
               <User size={16} />
-              <span className="text-sm">{getAuthor(post)}</span>
+              <span className="text-sm">{post.author}</span>
             </div>
             <div className="flex items-center gap-2" style={{ color: "#008CBF" }}>
               <Calendar size={16} />
@@ -78,7 +89,7 @@ const BlogDetail = () => {
             </div>
             <div className="flex items-center gap-2" style={{ color: "#008CBF" }}>
               <Clock size={16} />
-              <span className="text-sm">{getReadTime(post)} read</span>
+              <span className="text-sm">{post.readTime} read</span>
             </div>
           </div>
 
@@ -105,26 +116,32 @@ const BlogDetail = () => {
       {/* Content */}
       <section className="section-padding">
         <div className="container mx-auto max-w-3xl">
-          <article className="site-prose" dangerouslySetInnerHTML={{ __html: post.content }} />
+          {post.html !== undefined ? (
+            <article className="site-prose" dangerouslySetInnerHTML={{ __html: post.html }} />
+          ) : (
+            <RichText text={post.text} />
+          )}
 
           {/* Sources */}
-          <div className="site-prose mt-10">
-            <h2>Sources</h2>
-            <ul>
-              {post.sources.map((source) => (
-                <li key={source.url}>
-                  <a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {post.sources.length > 0 && (
+            <div className="site-prose mt-10">
+              <h2>Sources</h2>
+              <ul>
+                {post.sources.map((source) => (
+                  <li key={source.url}>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Post Footer */}
           <div className="mt-16 pt-8 border-t" style={{ borderColor: "rgba(0,212,255,0.15)" }}>
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div className="flex-1">
                 <p className="text-sm mb-2" style={{ color: "#B0BED1" }}>
-                  <strong>Author:</strong> {getAuthor(post)}
+                  <strong>Author:</strong> {post.author}
                 </p>
                 <p className="text-sm" style={{ color: "#B0BED1" }}>
                   <strong>Category:</strong> {post.category}
@@ -163,8 +180,8 @@ const BlogDetail = () => {
                     {relatedPost.excerpt}
                   </p>
                   <div className="flex items-center justify-between text-xs" style={{ color: "#008CBF" }}>
-                    <span>{getAuthor(relatedPost)}</span>
-                    <span>{getReadTime(relatedPost)} read</span>
+                    <span>{relatedPost.author}</span>
+                    <span>{relatedPost.readTime} read</span>
                   </div>
                 </div>
               ))}

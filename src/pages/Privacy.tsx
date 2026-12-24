@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import LegalPage from "@/components/LegalPage";
 import { site } from "@/content/site";
 import { usePageMeta } from "@/hooks/usePageMeta";
-import { canBeReached, getFormMode } from "@/lib/contact";
+import { getServerAddress } from "@/lib/server";
+import { canBeReached, getFormMode, usesOwnServer } from "@/lib/contact";
 
 const Privacy = () => {
   usePageMeta({
@@ -28,11 +29,20 @@ const Privacy = () => {
         privacy rules.
       </p>
 
+      {getServerAddress() && (
+        <p>
+          Our own server delivers articles, reviews, services and team members, so it receives your internet address
+          too. When our staff sign in, their browser keeps a sign-in key until they sign out.
+        </p>
+      )}
+
       <h2>When you contact us</h2>
       {mode === "service" && (
         <p>
           The contact form sends us your name, email address and message, and your phone number and company if you enter
-          them. A form service receives this data and passes it on to us.
+          them. {usesOwnServer()
+            ? "We store this data on our own server, where only signed-in staff of ours can read it. Against misuse, the server also keeps a scrambled form of your internet address for about a day."
+            : "A form service receives this data and passes it on to us."}
         </p>
       )}
       {mode === "whatsapp" && (

@@ -1,3 +1,4 @@
+import { getServerAddress } from "@/lib/server";
 import { site } from "@/content/site";
 
 export interface ContactMessage {
@@ -17,8 +18,8 @@ export interface ContactWay {
 /** How the contact form hands over a message. `null` means there is no form. */
 export type FormMode = "service" | "whatsapp" | "email" | null;
 
-/** "refused": the service said no. "no-answer": we cannot know whether the message arrived. */
-export type SendResult = "sent" | "refused" | "no-answer";
+/** "refused": the service said no. "busy": it takes no more messages just now. "no-answer": we cannot know whether the message arrived. */
+export type SendResult = "sent" | "refused" | "busy" | "no-answer";
 
 /**
  * Turns a phone number as people write it into the digits that wa.me and tel: links need.
@@ -50,8 +51,16 @@ export const getContactWays = (settings: { phone: string; whatsapp: string; emai
   };
 };
 
-/** Address of an optional form service that takes the message as JSON. See README. */
-export const getFormEndpoint = (): string => (import.meta.env.VITE_FORM_ENDPOINT ?? "").trim();
+const getFormService = (): string => (import.meta.env.VITE_FORM_ENDPOINT ?? "").trim();
+
+/** Where the form sends the message as JSON: a form service, or our own server. See README. */
+export const getFormEndpoint = (): string => {
+  const server = getServerAddress();
+  return getFormService() || (server && `${server}/public/messages`);
+};
+
+/** True when messages are stored on our own server and read in the admin area. */
+export const usesOwnServer = (): boolean => getFormService() === "" && getServerAddress() !== "";
 
 export const getFormMode = (): FormMode => {
   const ways = getContactWays();
@@ -113,6 +122,7 @@ export const sendToFormService = async (
       signal: controller.signal,
     });
     const body = await response.text();
+    if (response.status === 429) return "busy";
     if (!response.ok) return "refused";
     // A web page is not the answer of a form service: the address is wrong.
     if (response.headers.get("content-type")?.includes("text/html")) return "refused";

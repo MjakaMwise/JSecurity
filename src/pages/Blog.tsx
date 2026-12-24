@@ -8,9 +8,10 @@ import TracingBeam from "@/components/aceternity/TracingBeam";
 import BackgroundBoxes from "@/components/aceternity/BackgroundBoxes";
 import { site } from "@/content/site";
 import { usePageMeta } from "@/hooks/usePageMeta";
-import { blogPosts, getAuthor, getBlogCategories, getReadTime } from "@/lib/blogData";
+import { getCategories, useArticles } from "@/lib/articles";
 
 const Blog = () => {
+  const { articles } = useArticles();
   usePageMeta({
     title: `Security Blog | ${site.name}`,
     description: "Short articles about cybersecurity, physical security, forensics and data protection in Kenya, with sources.",
@@ -18,16 +19,16 @@ const Blog = () => {
 
   // The filter is part of the address, so "back" from an article returns to the same list.
   const [searchParams, setSearchParams] = useSearchParams();
-  const categories = ["All", ...getBlogCategories()];
+  const categories = ["All", ...getCategories(articles)];
   const wanted = searchParams.get("category");
   const active = categories.includes(wanted) ? wanted : "All";
   const setActive = (category: string) =>
     setSearchParams(category === "All" ? {} : { category }, { replace: true });
 
   const gridRef = useRef<HTMLDivElement>(null);
-  const filtered = active === "All" ? blogPosts : blogPosts.filter((p) => p.category === active);
+  const filtered = active === "All" ? articles : articles.filter((p) => p.category === active);
   const featured = filtered.find((p) => p.featured);
-  const rest = filtered.filter((p) => !p.featured);
+  const rest = filtered.filter((p) => p !== featured);
 
   useEffect(() => {
     if (gridRef.current) {
@@ -76,11 +77,11 @@ const Blog = () => {
                   </h2>
                   <p className="mb-4 max-w-2xl text-sm font-light leading-relaxed" style={{ color: "#B0BED1" }}>{featured.excerpt}</p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "#008CBF" }}>
-                    <span>{getAuthor(featured)}</span>
+                    <span>{featured.author}</span>
                     <span style={{ color: "rgba(0,212,255,0.3)" }}>|</span>
                     <span>Updated {featured.date}</span>
                     <span style={{ color: "rgba(0,212,255,0.3)" }}>|</span>
-                    <span>{getReadTime(featured)} read</span>
+                    <span>{featured.readTime} read</span>
                   </div>
                 </div>
               </ThreeDCard>
@@ -98,7 +99,7 @@ const Blog = () => {
                 >
                   <div className="flex items-center gap-3 mb-3">
                     <span className="badge-pill text-[10px]">{post.category}</span>
-                    <span className="text-xs" style={{ color: "#008CBF" }}>{getReadTime(post)} read</span>
+                    <span className="text-xs" style={{ color: "#008CBF" }}>{post.readTime} read</span>
                   </div>
                   <h3 className="text-base font-display font-bold mb-2 leading-tight hover:text-cyan-400 transition-colors" style={{ color: "#FFFFFF" }}>
                     <Link to={`/blog/${post.id}`} className="after:absolute after:inset-0">{post.title}</Link>
@@ -110,7 +111,7 @@ const Blog = () => {
                     ))}
                   </div>
                   <div className="flex items-center justify-between text-xs" style={{ color: "#008CBF" }}>
-                    <span>{getAuthor(post)}</span>
+                    <span>{post.author}</span>
                     <span>Updated {post.date}</span>
                   </div>
                 </div>

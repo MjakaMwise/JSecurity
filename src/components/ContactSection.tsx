@@ -108,6 +108,7 @@ const Outcome = ({ mode, result, form }: { mode: NonNullable<FormMode>; result: 
       ? "WhatsApp opens with your message. Press send there. If nothing opened, use one of these:"
       : "Your email app opens with your message. Press send there. If nothing opened, use one of these:",
     refused: "Your message was not sent. Your text is still here. You can use one of these instead:",
+    busy: "Too many messages arrived just now, so yours was not sent. Your text is still here. Please try again later, or use one of these:",
     "no-answer": "We got no answer, so your message may not have arrived. Your text is still here. Please try again, or use one of these:",
   }[result];
 

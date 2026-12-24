@@ -4,22 +4,23 @@ import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { animate } from "animejs";
 import { canBeReached } from "@/lib/contact";
-import { hasReviewContent } from "@/lib/reviews";
+import { useHasReviewContent } from "@/lib/reviews";
+import { hasServer } from "@/lib/server";
 
-const getNavLinks = () => [
+const getNavLinks = (withReviews: boolean) => [
   { label: "Services", href: "/#services" },
   { label: "Why JSecurity", href: "/#why" },
   { label: "Industries", href: "/#industries" },
   { label: "Contact", href: "/#contact" },
   { label: "Blog", href: "/blog" },
-  ...(hasReviewContent() ? [{ label: "Reviews", href: "/reviews" }] : []),
+  ...(withReviews ? [{ label: "Reviews", href: "/reviews" }] : []),
 ];
 
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const navigate = useNavigate();
-  const navLinks = getNavLinks();
+  const navLinks = getNavLinks(useHasReviewContent());
   const navRef = useRef<HTMLElement>(null);
   const clickCountRef = useRef(0);
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -28,7 +29,7 @@ const Navbar = () => {
     clickCountRef.current += 1;
     if (clickTimerRef.current) clearTimeout(clickTimerRef.current);
     clickTimerRef.current = setTimeout(() => {
-      if (clickCountRef.current === 3) navigate("/login");
+      if (clickCountRef.current === 3 && hasServer()) navigate("/login");
       clickCountRef.current = 0;
     }, 400);
   };

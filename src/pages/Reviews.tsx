@@ -8,7 +8,7 @@ import InfiniteMovingCards from "@/components/aceternity/InfiniteMovingCards";
 import { ratingSummary } from "@/content/reviews";
 import { site } from "@/content/site";
 import { usePageMeta } from "@/hooks/usePageMeta";
-import { getConfirmedPlatforms, getConfirmedReviews, getReviewLinks } from "@/lib/reviews";
+import { getConfirmedPlatforms, getReviewLinks, useReviews } from "@/lib/reviews";
 
 const Stars = ({ count }: { count: number }) => (
   <div className="flex gap-0.5">
@@ -23,7 +23,7 @@ const Stars = ({ count }: { count: number }) => (
 const Reviews = () => {
   const [active, setActive] = useState("All");
   const gridRef = useRef<HTMLDivElement>(null);
-  const confirmed = getConfirmedReviews();
+  const { reviews: confirmed, status } = useReviews();
   const platforms = getConfirmedPlatforms();
   const reviewLinks = getReviewLinks();
   const isEmpty = confirmed.length === 0 && platforms.length === 0 && !ratingSummary.confirmed;
@@ -70,10 +70,15 @@ const Reviews = () => {
           {confirmed.length > 0 && (
             <p className="text-sm font-light leading-relaxed" style={{ color: "#B0BED1" }}>Every review here is published with the client's consent.</p>
           )}
-          {isEmpty && (
+          {isEmpty && status === "loading" && (
+            <p role="status" className="text-sm font-light" style={{ color: "#B0BED1" }}>Loading the reviews…</p>
+          )}
+          {isEmpty && status !== "loading" && (
             <>
               <p className="text-sm font-light leading-relaxed mb-8" style={{ color: "#B0BED1" }}>
-                There are no client reviews here yet. We publish one only when the client has agreed to it.
+                {status === "failed"
+                  ? "The reviews could not be loaded. Please try again later."
+                  : "There are no client reviews here yet. We publish one only when the client has agreed to it."}
               </p>
               <Button asChild style={{ background: "#00D4FF", color: "#07122E" }}>
                 <Link to="/#services">See Our Services</Link>
@@ -162,8 +167,8 @@ const Reviews = () => {
             )}
 
             <div ref={gridRef} className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filtered.map((r) => (
-                <div key={`${r.name}-${r.service}`} className="review-card rounded-lg p-5 transition-all duration-300 hover:-translate-y-0.5"
+              {filtered.map((r, i) => (
+                <div key={`${r.name}-${r.service}-${i}`} className="review-card rounded-lg p-5 transition-all duration-300 hover:-translate-y-0.5"
                   style={{ background: "#0D1B45", border: "1px solid rgba(0,212,255,0.12)", willChange: "transform" }}>
                   <div className="flex items-center justify-between mb-3">
                     <Stars count={r.rating} />

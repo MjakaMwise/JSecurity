@@ -408,16 +408,9 @@ export const blogPosts: BlogPost[] = [
   },
 ];
 
-export const getBlogPostById = (id: number): BlogPost | undefined => {
-  return blogPosts.find((post) => post.id === id);
-};
-
-/** The categories that have an article, in the order of the articles. */
-export const getBlogCategories = (): string[] => [...new Set(blogPosts.map((post) => post.category))];
-
 /** Reading time at 200 words a minute. */
-export const getReadTime = (post: BlogPost): string => {
-  const words = post.content.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
+export const getReadTime = (content: string): string => {
+  const words = content.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
   return `${Math.max(1, Math.round(words / 200))} min`;
 };
 

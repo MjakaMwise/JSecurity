@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import LoadingScreen from "@/components/LoadingScreen";
 import ScrollManager from "@/components/ScrollManager";
 import { shouldShowIntro } from "@/lib/intro";
+import { hasServer } from "@/lib/server";
 import Index from "./pages/Index.tsx";
 import Blog from "./pages/Blog.tsx";
 import BlogDetail from "./pages/BlogDetail.tsx";
@@ -18,7 +19,9 @@ import NotFound from "./pages/NotFound.tsx";
 // The admin area is a separate download, so visitors of the website never load it.
 const AdminApp = lazy(() => import("./AdminApp.tsx"));
 
-const isAdminPath = (pathname: string) => /^\/(admin|login|mfa-setup|mfa-verify)(\/|$)/i.test(pathname);
+/** Without a server these addresses do not exist, and the website shows its "not found" page. */
+const isAdminPath = (pathname: string) =>
+  hasServer() && /^\/(admin|login|mfa-setup|mfa-verify)(\/|$)/i.test(pathname);
 
 const Notice = ({ children }: { children: ReactNode }) => (
   <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-6 px-4 text-center text-sm">
