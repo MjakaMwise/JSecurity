@@ -1,161 +1,52 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { Switch } from '@/components/ui/switch'
-import { Loader2 } from 'lucide-react'
+import type { Service, ServiceValues } from '@/api/services'
+import { Form } from '@/components/ui/form'
+import { SERVICE_CATEGORIES } from '@/content/categories'
+import { ChoiceField, FormButtons, SwitchField, TextField } from './fields'
+import { saveForm, toList } from './entryForm'
+import type { EntryFormProps } from './entryForm'
 
-const serviceFormSchema = z.object({
-  name: z.string().min(3, 'Name must be at least 3 characters'),
-  category: z.string().min(1, 'Category is required'),
-  description: z.string().min(20, 'Description must be at least 20 characters'),
-  is_active: z.boolean().default(true),
+const schema = z.object({
+  name: z.string().trim().min(3, 'Please write at least 3 characters').max(150, 'Please use a shorter name'),
+  category: z.string().min(1, 'Please choose a category'),
+  description: z.string().trim().min(10, 'Please write at least 10 characters').max(1000, 'Please use 1000 characters at most'),
+  features: z
+    .string()
+    .refine((text) => toList(text, '\n').length <= 20, 'Please use 20 lines at most')
+    .refine((text) => toList(text, '\n').every((line) => line.length <= 100), 'Please use 100 characters a line at most'),
+  is_active: z.boolean(),
 })
 
-type ServiceFormValues = z.infer<typeof serviceFormSchema>
+type Fields = z.infer<typeof schema>
 
-interface ServiceFormProps {
-  onSubmit: (data: ServiceFormValues) => Promise<void>
-  isLoading: boolean
-  defaultValues?: Partial<ServiceFormValues>
-  isEditMode?: boolean
-}
-
-const CATEGORIES = ['Web Development', 'Mobile App', 'UI/UX Design', 'Cloud Solutions', 'Consulting', 'Support']
-
-export function ServiceForm({ onSubmit, isLoading, defaultValues, isEditMode }: ServiceFormProps) {
-  const form = useForm<ServiceFormValues>({
-    resolver: zodResolver(serviceFormSchema),
+export function ServiceForm({ item, onSave, onCancel }: EntryFormProps<Service, ServiceValues>) {
+  const form = useForm<Fields>({
+    resolver: zodResolver(schema),
     defaultValues: {
-      name: '',
-      category: '',
-      description: '',
-      is_active: true,
-      ...defaultValues,
+      name: item?.name ?? '',
+      category: item?.category ?? '',
+      description: item?.description ?? '',
+      features: item?.features.join('\n') ?? '',
+      is_active: item?.is_active ?? true,
     },
   })
 
-  const handleSubmit = async (values: ServiceFormValues) => {
-    await onSubmit(values)
-  }
+  const submit = (values: Fields) =>
+    saveForm(form, () => onSave({ ...(values as Required<Fields>), features: toList(values.features, '\n') }))
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-        {/* Name & Category */}
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Service Name</FormLabel>
-                <FormControl>
-                  <Input placeholder="Service name" {...field} disabled={isLoading} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="category"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Category</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {CATEGORIES.map(cat => (
-                      <SelectItem key={cat} value={cat}>
-                        {cat}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+      <form onSubmit={form.handleSubmit(submit)} className="space-y-6">
+        <div className="grid sm:grid-cols-2 gap-6 sm:gap-4">
+          <TextField form={form} name="name" label="Name" />
+          <ChoiceField form={form} name="category" label="Category" options={SERVICE_CATEGORIES} />
         </div>
-
-        {/* Description */}
-        <FormField
-          control={form.control}
-          name="description"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Description</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder="Service description"
-                  {...field}
-                  disabled={isLoading}
-                  rows={4}
-                />
-              </FormControl>
-              <FormDescription>{field.value?.length || 0} characters</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Active Status */}
-        <FormField
-          control={form.control}
-          name="is_active"
-          render={({ field }) => (
-            <FormItem className="flex items-center justify-between rounded-lg border p-4">
-              <div>
-                <FormLabel>Active</FormLabel>
-                <FormDescription>Service is available for customers</FormDescription>
-              </div>
-              <FormControl>
-                <Switch checked={field.value} onCheckedChange={field.onChange} disabled={isLoading} />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-
-        {/* Submit Button */}
-        <div className="flex gap-2 justify-end pt-4 border-t">
-          <Button variant="outline" type="button" disabled={isLoading}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isLoading} className="bg-blue-600 hover:bg-blue-700">
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {isEditMode ? 'Updating...' : 'Creating...'}
-              </>
-            ) : (
-              isEditMode ? 'Update Service' : 'Create Service'
-            )}
-          </Button>
-        </div>
+        <TextField form={form} name="description" label="Description" rows={4} />
+        <TextField form={form} name="features" label="What is included (optional)" rows={4} description="One point per line." />
+        <SwitchField form={form} name="is_active" label="Active" description="Visitors of the website see this service." />
+        <FormButtons isSaving={form.formState.isSubmitting} label={item ? 'Save Service' : 'Add Service'} onCancel={onCancel} />
       </form>
     </Form>
   )

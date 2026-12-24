@@ -1,178 +1,84 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { Loader2 } from 'lucide-react'
-
-const userFormSchema = z.object({
-  username: z.string().min(3, 'Username must be at least 3 characters'),
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(8, 'Password must be at least 8 characters').optional().or(z.literal('')),
-  role: z.enum(['editor', 'admin', 'super_admin']),
-})
-
-type UserFormValues = z.infer<typeof userFormSchema>
-
-interface UserFormProps {
-  onSubmit: (data: UserFormValues) => Promise<void>
-  isLoading: boolean
-  defaultValues?: Partial<UserFormValues>
-  isEditMode?: boolean
-}
+import type { User, UserValues } from '@/api/users'
+import { Form } from '@/components/ui/form'
+import { useAuth } from '@/hooks/useAuth'
+import { newPassword } from '@/lib/password'
+import { ChoiceField, FormButtons, TextField } from './fields'
+import { saveForm } from './entryForm'
+import type { EntryFormProps } from './entryForm'
 
 const ROLES = [
-  { value: 'editor', label: 'Editor - View & edit content' },
-  { value: 'admin', label: 'Admin - Full admin access' },
-  { value: 'super_admin', label: 'Super Admin - All permissions' },
+  { value: 'editor', label: 'Editor: writes posts and reviews, an admin publishes them' },
+  { value: 'admin', label: 'Admin: all content, messages and the audit log' },
+  { value: 'super_admin', label: 'Super Admin: everything, also the accounts' },
 ]
 
-export function UserForm({ onSubmit, isLoading, defaultValues, isEditMode }: UserFormProps) {
-  const form = useForm<UserFormValues>({
-    resolver: zodResolver(userFormSchema),
+const schema = (isNew: boolean) =>
+  z.object({
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(3, 'Please write at least 3 characters')
+      .max(50, 'Please use a shorter name')
+      .regex(/^[a-z0-9][a-z0-9._-]*$/, 'Use only letters without accents, numbers, dots and hyphens'),
+    email: z.string().trim().email('Please check the email address'),
+    password: isNew ? newPassword : newPassword.or(z.literal('')),
+    role: z.enum(['editor', 'admin', 'super_admin']),
+  })
+
+type Fields = z.infer<ReturnType<typeof schema>>
+
+export function UserForm({ item, onSave, onCancel }: EntryFormProps<User, UserValues>) {
+  const { user } = useAuth()
+  const isMe = item !== null && item.id === user?.id
+  const form = useForm<Fields>({
+    resolver: zodResolver(schema(!item)),
     defaultValues: {
-      username: '',
-      email: '',
+      username: item?.username ?? '',
+      email: item?.email ?? '',
       password: '',
-      role: 'editor',
-      ...defaultValues,
+      role: item?.role ?? 'editor',
     },
   })
 
-  const handleSubmit = async (values: UserFormValues) => {
-    const submitData = {
-      ...values,
-      ...(isEditMode && !values.password && { password: undefined }),
-    }
-    await onSubmit(submitData as UserFormValues)
-  }
+  const submit = ({ username, email, password, role }: Fields) =>
+    saveForm(form, () =>
+      onSave({ email, role, ...(!item && { username }), ...(password && { password }) }),
+    )
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-        {/* Username & Email */}
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="username"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Username</FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder="username"
-                    {...field}
-                    disabled={isLoading || isEditMode}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Email</FormLabel>
-                <FormControl>
-                  <Input type="email" placeholder="email@example.com" {...field} disabled={isLoading} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+      <form onSubmit={form.handleSubmit(submit)} className="space-y-6">
+        <div className="grid sm:grid-cols-2 gap-6 sm:gap-4">
+          <TextField form={form} name="username" label="Username" disabled={item !== null} autoComplete="off" />
+          <TextField form={form} name="email" label="Email" type="email" autoComplete="off" />
         </div>
-
-        {/* Password */}
-        <FormField
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                {isEditMode ? 'Password (leave empty to keep current)' : 'Password'}
-              </FormLabel>
-              <FormControl>
-                <Input
-                  type="password"
-                  placeholder={isEditMode ? '••••••••' : 'Enter password'}
-                  {...field}
-                  disabled={isLoading}
-                />
-              </FormControl>
-              {isEditMode && (
-                <FormDescription>
-                  Leave blank to keep the current password
-                </FormDescription>
-              )}
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Role */}
-        <FormField
-          control={form.control}
+        {!isMe && (
+          <TextField
+            form={form}
+            name="password"
+            label={item ? 'New password (optional)' : 'First password'}
+            type="password"
+            autoComplete="new-password"
+            description={
+              item
+                ? 'Leave it empty to keep the old one. With a new one the person has to sign in again.'
+                : 'At least 10 characters. Give it to the person yourself, no email is sent. The person can change it under My Account.'
+            }
+          />
+        )}
+        <ChoiceField
+          form={form}
           name="role"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Role</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading}>
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select role" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {ROLES.map(role => (
-                    <SelectItem key={role.value} value={role.value}>
-                      {role.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                Define what permissions this user has in the admin panel
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
+          label="Role"
+          options={ROLES}
+          disabled={isMe}
+          description={isMe ? 'You cannot change your own role.' : 'After a new role the person has to sign in again.'}
         />
-
-        {/* Submit Button */}
-        <div className="flex gap-2 justify-end pt-4 border-t">
-          <Button variant="outline" type="button" disabled={isLoading}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isLoading} className="bg-blue-600 hover:bg-blue-700">
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {isEditMode ? 'Updating...' : 'Creating...'}
-              </>
-            ) : (
-              isEditMode ? 'Update User' : 'Create User'
-            )}
-          </Button>
-        </div>
+        <FormButtons isSaving={form.formState.isSubmitting} label={item ? 'Save User' : 'Add User'} onCancel={onCancel} />
       </form>
     </Form>
   )

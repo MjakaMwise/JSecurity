@@ -1,112 +1,74 @@
-import { mockRequest } from './mockData'
+import { askServer, ServerError } from '@/lib/server'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+export interface Tokens {
+  access_token: string
+  refresh_token: string
+}
 
-class APIClient {
-  private baseURL: string
+const ACCESS = 'accessToken'
+const REFRESH = 'refreshToken'
 
-  constructor(baseURL: string) {
-    this.baseURL = baseURL
-  }
+export const tokens = {
+  access: () => localStorage.getItem(ACCESS) ?? '',
+  refresh: () => localStorage.getItem(REFRESH) ?? '',
+  save: (given: Tokens) => {
+    localStorage.setItem(REFRESH, given.refresh_token)
+    localStorage.setItem(ACCESS, given.access_token)
+  },
+  clear: () => {
+    localStorage.removeItem(ACCESS)
+    localStorage.removeItem(REFRESH)
+  },
+}
 
-  private getHeaders() {
-    const headers: HeadersInit = {
-      'Content-Type': 'application/json',
-    }
-    const token = localStorage.getItem('accessToken')
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`
-    }
-    return headers
-  }
+/** Called when the server no longer accepts this sign-in. */
+let onSessionEnd = () => {}
+export const whenSessionEnds = (callback: () => void) => {
+  onSessionEnd = callback
+}
 
-  async request(
-    endpoint: string,
-    options: RequestInit = {}
-  ): Promise<any> {
-    if (USE_MOCK) {
-      const method = (options.method || 'GET').toUpperCase()
-      const body = options.body ? JSON.parse(options.body as string) : undefined
-      return Promise.resolve(mockRequest(method, endpoint, body))
-    }
+/** Only one tab at a time may use the refresh token, because it works once. */
+const oneTabAtATime = <T>(work: () => Promise<T>): Promise<T> =>
+  navigator.locks ? navigator.locks.request('jsecurity-refresh', work) : work()
 
-    const url = `${this.baseURL}${endpoint}`
-    const headers = this.getHeaders()
+let refreshing: Promise<boolean> | null = null
 
+const refresh = (refused: string): Promise<boolean> => {
+  refreshing ??= oneTabAtATime(async () => {
+    if (tokens.access() !== refused) return tokens.access() !== '' // another tab was faster
     try {
-      const response = await fetch(url, {
-        ...options,
-        headers: {
-          ...headers,
-          ...(options.headers || {}),
-        },
-      })
-
-      // Handle unauthorized
-      if (response.status === 401) {
-        const refreshToken = localStorage.getItem('refreshToken')
-        if (refreshToken) {
-          try {
-            const refreshResponse = await fetch(`${this.baseURL}/auth/refresh`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ refresh_token: refreshToken }),
-            })
-
-            if (refreshResponse.ok) {
-              const data = await refreshResponse.json()
-              localStorage.setItem('accessToken', data.access_token)
-              // Retry original request with new token
-              return this.request(endpoint, options)
-            }
-          } catch (error) {
-            console.error('Token refresh failed:', error)
-          }
-        }
-        // Clear auth and redirect to login
-        localStorage.removeItem('accessToken')
-        localStorage.removeItem('refreshToken')
-        window.location.href = '/login'
-      }
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        const error = new Error(data.detail || 'API Error')
-        ;(error as any).response = { status: response.status, data }
-        throw error
-      }
-
-      return data
-    } catch (error: any) {
-      console.error('API Request Error:', error)
-      throw error
+      tokens.save(await askServer<Tokens>('/auth/refresh', { method: 'POST', body: { refresh_token: tokens.refresh() } }))
+      return true
+    } catch (error) {
+      // Without an answer nobody is signed out. The next try can work.
+      if (!(error instanceof ServerError) || error.status !== 401) throw error
+      return tokens.access() !== refused && tokens.access() !== ''
     }
-  }
+  }).finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
 
-  get(endpoint: string) {
-    return this.request(endpoint, { method: 'GET' })
-  }
-
-  post(endpoint: string, body: any) {
-    return this.request(endpoint, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    })
-  }
-
-  put(endpoint: string, body: any) {
-    return this.request(endpoint, {
-      method: 'PUT',
-      body: JSON.stringify(body),
-    })
-  }
-
-  delete(endpoint: string) {
-    return this.request(endpoint, { method: 'DELETE' })
+const request = async <T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> => {
+  const token = tokens.access()
+  try {
+    return await askServer<T>(path, { method, body, token })
+  } catch (error) {
+    if (!(error instanceof ServerError) || error.status !== 401) throw error
+    if (token && tokens.refresh() && (await refresh(token))) {
+      return askServer<T>(path, { method, body, token: tokens.access() })
+    }
+    tokens.clear()
+    onSessionEnd()
+    throw error
   }
 }
 
-export const apiClient = new APIClient(API_BASE_URL)
-export default apiClient
+/** Questions to the server in the name of the person who is signed in. */
+export const apiClient = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
+  delete: (path: string) => request<null>('DELETE', path),
+}

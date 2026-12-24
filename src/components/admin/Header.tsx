@@ -1,4 +1,5 @@
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { ROLE_NAMES } from '@/api/users'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { LogOut, Menu, Settings, User } from 'lucide-react'
+import { Globe, LogOut, Menu, User } from 'lucide-react'
 
 interface HeaderProps {
   onMenuClick?: () => void
@@ -19,21 +20,17 @@ export function Header({ onMenuClick }: HeaderProps) {
   const location = useLocation()
   const { user, logout } = useAuth()
 
-  // Get page title from route
   const getPageTitle = () => {
     const path = location.pathname
     if (path.includes('/blog')) return 'Blog Management'
     if (path.includes('/reviews')) return 'Reviews Management'
     if (path.includes('/team')) return 'Team Management'
     if (path.includes('/services')) return 'Services Management'
+    if (path.includes('/messages')) return 'Messages'
+    if (path.includes('/account')) return 'My Account'
     if (path.includes('/audit')) return 'Audit Logs'
     if (path.includes('/users')) return 'User Management'
     return 'Admin Dashboard'
-  }
-
-  const handleLogout = async () => {
-    await logout()
-    window.location.href = '/login'
   }
 
   if (!user) return null
@@ -44,7 +41,7 @@ export function Header({ onMenuClick }: HeaderProps) {
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-sm">
-      <div className="flex items-center justify-between h-16 px-6">
+      <div className="flex items-center justify-between h-16 px-4 sm:px-6">
         {/* Left - Hamburger + Page Title */}
         <div className="flex items-center gap-3">
           <button
@@ -54,14 +51,14 @@ export function Header({ onMenuClick }: HeaderProps) {
           >
             <Menu className="h-5 w-5 text-slate-600" />
           </button>
-          <h1 className="text-xl font-semibold text-slate-900">{getPageTitle()}</h1>
+          <h1 className="text-lg sm:text-xl font-semibold text-slate-900">{getPageTitle()}</h1>
         </div>
 
         {/* Right - User Menu */}
         <div className="flex items-center gap-4">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="flex items-center gap-2">
+              <Button variant="ghost" aria-label="Your account" className="flex items-center gap-2 hover:bg-slate-100">
                 <Avatar className="h-8 w-8">
                   <AvatarFallback className="bg-blue-600 text-white">
                     {userInitials}
@@ -71,7 +68,7 @@ export function Header({ onMenuClick }: HeaderProps) {
                   <div className="text-sm font-medium text-slate-900">
                     {user.username || 'User'}
                   </div>
-                  <div className="text-xs text-slate-500 capitalize">{user.role}</div>
+                  <div className="text-xs text-slate-500 ">{ROLE_NAMES[user.role]}</div>
                 </div>
               </Button>
             </DropdownMenuTrigger>
@@ -86,21 +83,25 @@ export function Header({ onMenuClick }: HeaderProps) {
 
               <DropdownMenuSeparator />
 
-              <DropdownMenuItem disabled>
-                <User className="mr-2 h-4 w-4" />
-                <span>Profile (Coming Soon)</span>
+              <DropdownMenuItem asChild>
+                <Link to="/admin/account">
+                  <User className="mr-2 h-4 w-4" />
+                  <span>My Account</span>
+                </Link>
               </DropdownMenuItem>
 
-              <DropdownMenuItem disabled>
-                <Settings className="mr-2 h-4 w-4" />
-                <span>Settings (Coming Soon)</span>
+              <DropdownMenuItem asChild>
+                <Link to="/">
+                  <Globe className="mr-2 h-4 w-4" />
+                  <span>View Website</span>
+                </Link>
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
 
-              <DropdownMenuItem onClick={handleLogout} className="text-red-600">
+              <DropdownMenuItem onClick={logout} className="text-red-300">
                 <LogOut className="mr-2 h-4 w-4" />
-                <span>Logout</span>
+                <span>Log Out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

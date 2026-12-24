@@ -1,319 +1,154 @@
 import { useState } from 'react'
-import { Plus, Edit2, Trash2, Search, Shield } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { useUsersList, useCreateUser, useUpdateUser, useDeactivateUser } from '@/api/users'
-import { Modal } from '@/components/admin/Modal'
+import { Edit2, Plus, ShieldOff, UserCheck, UserX } from 'lucide-react'
+import { ROLE_NAMES, users, useUserStep } from '@/api/users'
+import type { User, UserStep, UserValues } from '@/api/users'
+import { AdminList } from '@/components/admin/AdminList'
+import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
+import { FilterSelect } from '@/components/admin/FilterSelect'
 import { UserForm } from '@/components/admin/forms/UserForm'
+import { Modal } from '@/components/admin/Modal'
+import { RowButton } from '@/components/admin/RowButton'
+import { StatusBadge } from '@/components/admin/StatusBadge'
+import { mainButton } from '@/components/admin/styles'
+import { useListState } from '@/components/admin/useListState'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/hooks/useAuth'
+import { errorText } from '@/lib/server'
 import { notificationAPI } from '@/utils/notifications'
 
+const PAGE_SIZE = 10
+
+const STEPS: Record<UserStep, { title: string; label: string; text: (name: string) => string; done: string }> = {
+  deactivate: {
+    title: 'Deactivate this user?',
+    label: 'Deactivate',
+    text: (name) => `${name} is signed out at once and cannot sign in any more. You can activate the account again later.`,
+    done: 'The user was deactivated.',
+  },
+  activate: {
+    title: 'Activate this user?',
+    label: 'Activate',
+    text: (name) => `${name} can sign in again with the old password and the old role.`,
+    done: 'The user was activated.',
+  },
+  'mfa/reset': {
+    title: 'Reset two-step login?',
+    label: 'Reset',
+    text: (name) => `${name} is signed out and then needs only the password. Do this when the phone with the codes is lost.`,
+    done: 'Two-step login was switched off for this user.',
+  },
+}
+
 export function UserManagementPage() {
-  const [searchTerm, setSearchTerm] = useState('')
-  const [currentPage, setCurrentPage] = useState(1)
-  const [deactivateId, setDeactivateId] = useState<number | null>(null)
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [editingUser, setEditingUser] = useState<any>(null)
-  const [updateUserId, setUpdateUserId] = useState<number | null>(null)
+  const { user: me, setUser } = useAuth()
+  const state = useListState({ role: '', is_active: '' })
+  const [editing, setEditing] = useState<User | 'new' | null>(null)
+  const [asking, setAsking] = useState<{ user: User; step: UserStep } | null>(null)
 
-  const { data, isLoading, error } = useUsersList()
-  const { mutate: createUser, isPending: isCreating } = useCreateUser()
-  const { mutate: updateUserFn, isPending: isUpdating } = useUpdateUser(updateUserId ?? 0)
-  const { mutate: deactivateUser, isPending: isDeactivating } = useDeactivateUser()
+  const query = users.useList(state.page, PAGE_SIZE, { search: state.search, ...state.filters })
+  const save = users.useSave()
+  const userStep = useUserStep()
+  const item = editing === 'new' ? null : editing
 
-  const filteredUsers = (data?.items || []).filter(user =>
-    user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  )
-
-  const itemsPerPage = 10
-  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage)
-  const paginatedUsers = filteredUsers.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage,
-  )
-
-  const handleCreate = async (data: any) => {
-    createUser(data, {
-      onSuccess: () => {
-        setIsCreateModalOpen(false)
-        notificationAPI.success('User created successfully')
-      },
-      onError: (error: any) => {
-        notificationAPI.error('Failed to create user', error.message)
-      },
-    })
+  const handleSave = async (values: UserValues) => {
+    const saved = (await save.mutateAsync({ item, values })) as User
+    if (saved.id === me?.id) setUser(saved)
+    setEditing(null)
+    notificationAPI.success(item ? 'The user was updated.' : 'The user was added.')
   }
 
-  const handleEdit = (user: any) => {
-    setEditingUser(user)
-    setUpdateUserId(user.id)
-    setIsEditModalOpen(true)
-  }
-
-  const handleUpdateSubmit = async (formData: any) => {
-    if (!editingUser || !updateUserFn) return
-    const { password, ...updateData } = formData
-    updateUserFn({ ...updateData, ...(password && { password }) }, {
-      onSuccess: () => {
-        setIsEditModalOpen(false)
-        setEditingUser(null)
-        setUpdateUserId(null)
-        notificationAPI.success('User updated successfully')
-      },
-      onError: (error: any) => {
-        notificationAPI.error('Failed to update user', error.message)
-      },
-    })
-  }
-
-  const handleDeactivate = (id: number) => {
-    deactivateUser(id, {
-      onSuccess: () => {
-        setDeactivateId(null)
-        notificationAPI.success('User deactivated successfully')
-      },
-      onError: (error: any) => {
-        notificationAPI.error('Failed to deactivate user', error.message)
-      },
-    })
-  }
-
-  const getRoleBadge = (role: string) => {
-    const roleColors = {
-      editor: 'bg-blue-600',
-      admin: 'bg-purple-600',
-      super_admin: 'bg-red-600',
+  const handleStep = async () => {
+    try {
+      await userStep.mutateAsync({ id: asking.user.id, step: asking.step })
+      notificationAPI.success(STEPS[asking.step].done)
+    } catch (error) {
+      notificationAPI.error('This was not saved.', errorText(error))
     }
-    return roleColors[role as keyof typeof roleColors] || 'bg-slate-600'
+    setAsking(null)
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold text-slate-900">User Management</h2>
-          <p className="text-slate-600 mt-1">Manage users and their roles (Super Admin only)</p>
-        </div>
-        <Button
-          className="bg-blue-600 hover:bg-blue-700"
-          onClick={() => setIsCreateModalOpen(true)}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          New User
-        </Button>
-      </div>
-
-      {/* Search */}
-      <div className="flex gap-4 items-center flex-wrap">
-        <div className="relative flex-1 max-w-xs">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input
-            placeholder="Search users..."
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value)
-              setCurrentPage(1)
-            }}
-            className="pl-10"
-          />
-        </div>
-      </div>
-
-      {/* Table Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Users</CardTitle>
-          <CardDescription>
-            Showing {paginatedUsers.length} of {filteredUsers.length} users
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-2">
-              {Array(5).fill(null).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
-            </div>
-          ) : error ? (
-            <div className="text-center py-8 text-red-600">
-              Error loading users: {(error as any)?.message}
-            </div>
-          ) : filteredUsers.length === 0 ? (
-            <div className="text-center py-8 text-slate-600">
-              No users found
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Username</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>MFA</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {paginatedUsers.map(user => (
-                      <TableRow key={user.id}>
-                        <TableCell className="font-medium">{user.username}</TableCell>
-                        <TableCell className="text-sm">{user.email}</TableCell>
-                        <TableCell>
-                          <Badge className={getRoleBadge(user.role)}>
-                            {user.role}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {user.mfa_enabled ? (
-                            <Badge className="bg-green-600">Enabled</Badge>
-                          ) : (
-                            <Badge variant="outline">Disabled</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {user.is_active ? (
-                            <Badge className="bg-green-600">Active</Badge>
-                          ) : (
-                            <Badge variant="outline">Inactive</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-2">
-                            {user.is_active && (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleEdit(user)}
-                                >
-                                  <Edit2 className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setDeactivateId(user.id)}
-                                >
-                                  <Trash2 className="h-4 w-4 text-red-600" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Pagination */}
-              <div className="flex items-center justify-between mt-6 pt-4 border-t">
-                <span className="text-sm text-slate-600">
-                  Page {currentPage} of {totalPages || 1}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                    disabled={currentPage === 1}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                    disabled={currentPage === totalPages || totalPages === 0}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Create Modal */}
-      <Modal
-        isOpen={isCreateModalOpen}
-        onOpenChange={setIsCreateModalOpen}
-        title="Create New User"
-        description="Add a new user to the system"
-        size="md"
-      >
-        <UserForm
-          onSubmit={handleCreate}
-          isLoading={isCreating}
-        />
-      </Modal>
-
-      {/* Edit Modal */}
-      <Modal
-        isOpen={isEditModalOpen}
-        onOpenChange={setIsEditModalOpen}
-        title="Edit User"
-        description="Update user details and role"
-        size="md"
-      >
-        {editingUser && (
-          <UserForm
-            onSubmit={handleUpdateSubmit}
-            isLoading={isUpdating}
-            defaultValues={{
-              username: editingUser.username,
-              email: editingUser.email,
-              role: editingUser.role,
-            }}
-            isEditMode
-          />
+    <>
+      <AdminList
+        title="User Management"
+        description="Who may sign in here, and with which role"
+        noun="users"
+        searchLabel="Search username or email"
+        state={state}
+        query={query}
+        pageSize={PAGE_SIZE}
+        action={
+          <Button className={`${mainButton} w-full sm:w-auto`} onClick={() => setEditing('new')}>
+            <Plus /> New user
+          </Button>
+        }
+        filters={
+          <>
+            <FilterSelect
+              label="Role"
+              all="All roles"
+              value={state.filters.role}
+              options={Object.entries(ROLE_NAMES).map(([value, label]) => ({ value, label }))}
+              onChange={(value) => state.setFilter('role', value)}
+            />
+            <FilterSelect
+              label="Status"
+              all="Active and inactive"
+              value={state.filters.is_active}
+              options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]}
+              onChange={(value) => state.setFilter('is_active', value)}
+            />
+          </>
+        }
+        columns={[
+          { title: 'Username', cell: (user) => (user.id === me?.id ? `${user.username} (you)` : user.username) },
+          { title: 'Email', cell: (user) => user.email },
+          { title: 'Role', cell: (user) => <Badge variant="outline" className="whitespace-nowrap">{ROLE_NAMES[user.role]}</Badge> },
+          { title: 'Two-step login', cell: (user) => <StatusBadge on={user.mfa_enabled} yes="On" no="Off" /> },
+          { title: 'Status', cell: (user) => <StatusBadge on={user.is_active} yes="Active" no="Inactive" /> },
+        ]}
+        actions={(user) => (
+          <>
+            <RowButton icon={Edit2} label={`Edit ${user.username}`} onClick={() => setEditing(user)} />
+            {user.id !== me?.id && (
+              <>
+                {user.mfa_enabled && (
+                  <RowButton
+                    icon={ShieldOff}
+                    label={`Reset two-step login of ${user.username}`}
+                    onClick={() => setAsking({ user, step: 'mfa/reset' })}
+                  />
+                )}
+                {user.is_active ? (
+                  <RowButton icon={UserX} danger label={`Deactivate ${user.username}`} onClick={() => setAsking({ user, step: 'deactivate' })} />
+                ) : (
+                  <RowButton icon={UserCheck} label={`Activate ${user.username}`} onClick={() => setAsking({ user, step: 'activate' })} />
+                )}
+              </>
+            )}
+          </>
         )}
+      />
+
+      <Modal
+        isOpen={editing !== null}
+        onOpenChange={(open) => !open && !save.isPending && setEditing(null)}
+        title={item ? 'Edit user' : 'New user'}
+        size="xl"
+      >
+        <UserForm item={item} onSave={handleSave} onCancel={() => setEditing(null)} />
       </Modal>
 
-      {/* Deactivate Confirmation Dialog */}
-      <AlertDialog open={deactivateId !== null} onOpenChange={(open) => !open && setDeactivateId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Deactivate User</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to deactivate this user? They will no longer be able to access the system. This action can be reversed.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="flex justify-end gap-2">
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => deactivateId && handleDeactivate(deactivateId)}
-              disabled={isDeactivating}
-              className="bg-red-600 hover:bg-red-700"
-            >
-              {isDeactivating ? 'Deactivating...' : 'Deactivate'}
-            </AlertDialogAction>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+      <ConfirmDialog
+        isOpen={asking !== null}
+        title={asking ? STEPS[asking.step].title : ''}
+        text={asking ? STEPS[asking.step].text(asking.user.username) : ''}
+        confirmLabel={asking ? STEPS[asking.step].label : ''}
+        isPending={userStep.isPending}
+        onConfirm={handleStep}
+        onClose={() => setAsking(null)}
+      />
+    </>
   )
 }

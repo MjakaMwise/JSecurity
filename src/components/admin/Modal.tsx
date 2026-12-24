@@ -1,4 +1,5 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { cn } from '@/lib/utils'
 
 interface ModalProps {
   isOpen: boolean
@@ -26,7 +27,13 @@ export function Modal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className={sizeClass}>
+      <DialogContent
+        // A form can be taller than the screen, so it scrolls inside.
+        className={cn('max-h-[100dvh] overflow-y-auto sm:max-h-[90dvh]', sizeClass)}
+        // A click next to the form must not throw away what somebody typed.
+        onInteractOutside={(event) => event.preventDefault()}
+        {...(!description && { 'aria-describedby': undefined })}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}

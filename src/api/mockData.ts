@@ -1,358 +1,175 @@
-import type { BlogPost } from './blog'
-import type { Review } from './reviews'
-import type { TeamMember } from './team'
-import type { Service } from './services'
-import type { User } from './users'
+/**
+ * Sample data for looking at the admin area without a server (VITE_USE_MOCK=true, development only).
+ * Everything here is made up and says so. It lives in the memory of the page and is never part of the finished website.
+ */
+import { ServerError } from '@/lib/server'
 import type { AuditLog } from './audit'
+import type { BlogPost } from './blog'
+import type { ContactMessage } from './messages'
+import type { Review } from './reviews'
+import type { Service } from './services'
+import type { TeamMember } from './team'
+import type { User, UserRole } from './users'
 
-// ── In-memory stores ──────────────────────────────────────────────────────────
+type Row = { id: number } & Record<string, unknown>
 
-let blogPosts: BlogPost[] = [
-  {
-    id: 1, title: 'Top 5 Corporate Security Tips for 2024', slug: 'top-5-corporate-security-tips',
-    content: 'Security is paramount in today\'s corporate environment. Here are our top tips...',
-    excerpt: 'Essential security practices every Nairobi business should implement.',
-    category: 'Corporate Security', author: 'James Mwangi', read_time: '5 min',
-    tags: ['corporate', 'tips', 'security'], published: true,
-    published_at: '2024-01-15T08:00:00Z', created_at: '2024-01-10T08:00:00Z',
-    updated_at: '2024-01-15T08:00:00Z', created_by_id: 1,
-  },
-  {
-    id: 2, title: 'Understanding Access Control Systems', slug: 'understanding-access-control',
-    content: 'Access control is the first line of defence for any secure facility...',
-    excerpt: 'A comprehensive guide to modern access control technology.',
-    category: 'Technology', author: 'Grace Achieng', read_time: '8 min',
-    tags: ['access control', 'technology'], published: true,
-    published_at: '2024-02-01T08:00:00Z', created_at: '2024-01-28T08:00:00Z',
-    updated_at: '2024-02-01T08:00:00Z', created_by_id: 2,
-  },
-  {
-    id: 3, title: 'CCTV Best Practices for Retail Stores', slug: 'cctv-best-practices-retail',
-    content: 'Retail theft costs Kenyan businesses millions each year...',
-    excerpt: 'How to deploy CCTV effectively in your retail environment.',
-    category: 'CCTV', author: 'Peter Kamau', read_time: '6 min',
-    tags: ['cctv', 'retail', 'surveillance'], published: false,
-    published_at: null, created_at: '2024-03-05T08:00:00Z',
-    updated_at: '2024-03-05T08:00:00Z', created_by_id: 1,
-  },
+const day = (n: number) => new Date(Date.UTC(2026, 0, n, 8)).toISOString()
+const now = () => new Date().toISOString()
+const make = <T>(count: number, row: (n: number) => T): T[] => Array.from({ length: count }, (_, i) => row(count - i))
+const stamps = (n: number) => ({ created_at: day(n), updated_at: day(n) })
+const pick = <T>(list: T[], n: number): T => list[n % list.length]
+
+const roles: UserRole[] = ['editor', 'admin', 'super_admin']
+
+const users: User[] = [
+  ...roles.map((role, i) => ({
+    id: i + 1, username: `sample.${role.replace('_', '-')}`, email: `${role.replace('_', '-')}@example.com`, role,
+    mfa_enabled: false, is_active: true, ...stamps(i + 1),
+  })),
+  { id: 4, username: 'sample.former', email: 'former@example.com', role: 'editor', mfa_enabled: true, is_active: false, ...stamps(4) },
 ]
 
-let reviews: Review[] = [
-  {
-    id: 1, name: 'David Kariuki', role: 'CEO, TechHub Nairobi',
-    quote: 'JSecurity transformed our office security. Professional, reliable, and highly responsive.',
-    rating: 5, service: 'Corporate Security', verified: true,
-    date: '2024-01-20', created_at: '2024-01-20T10:00:00Z',
-  },
-  {
-    id: 2, name: 'Amina Hassan', role: 'Operations Manager, SafariMall',
-    quote: 'Their CCTV installation was seamless. The team was knowledgeable and efficient.',
-    rating: 5, service: 'CCTV Installation', verified: true,
-    date: '2024-02-10', created_at: '2024-02-10T10:00:00Z',
-  },
-  {
-    id: 3, name: 'Robert Odhiambo', role: 'Property Manager',
-    quote: 'Excellent residential security solutions. Our tenants feel much safer now.',
-    rating: 4, service: 'Residential Security', verified: false,
-    date: '2024-03-01', created_at: '2024-03-01T10:00:00Z',
-  },
-]
+const blog: BlogPost[] = make(12, (n) => ({
+  id: n, title: `Sample post ${n}`, slug: `sample-post-${n}`, category: pick(['Cybersecurity', 'Physical Security', 'Consulting'], n),
+  author: 'Sample Author', excerpt: 'This sample shows how the summary of a post looks.',
+  content: '## A heading\n\nThis is sample text with **bold words**.\n\n- First point\n- Second point', tags: ['sample'],
+  published: n % 3 !== 0, published_at: n % 3 !== 0 ? day(n) : null, created_by_id: (n % 2) + 1, ...stamps(n),
+}))
 
-let teamMembers: TeamMember[] = [
-  {
-    id: 1, name: 'Colonel (Rtd) John Njoroge', position: 'CEO & Founder',
-    department: 'Executive', email: 'john@jsecurity.co.ke', phone: '+254 700 000001',
-    created_at: '2023-01-01T00:00:00Z',
-  },
-  {
-    id: 2, name: 'Grace Achieng', position: 'Operations Director',
-    department: 'Operations', email: 'grace@jsecurity.co.ke', phone: '+254 700 000002',
-    created_at: '2023-01-15T00:00:00Z',
-  },
-  {
-    id: 3, name: 'James Mwangi', position: 'Head of Corporate Security',
-    department: 'Corporate', email: 'james@jsecurity.co.ke', phone: '+254 700 000003',
-    created_at: '2023-02-01T00:00:00Z',
-  },
-  {
-    id: 4, name: 'Peter Kamau', position: 'CCTV & Technology Lead',
-    department: 'Technology', email: 'peter@jsecurity.co.ke', phone: '+254 700 000004',
-    created_at: '2023-03-01T00:00:00Z',
-  },
-]
+const reviews: Review[] = make(11, (n) => ({
+  id: n, name: `Sample Client ${n}`, role: 'Manager, Sample Company', service: pick(['Guarding', 'Cybersecurity'], n),
+  quote: 'This is a sample text, not the words of a real client.', rating: (n % 5) + 1, date: 'Jan 2026', verified: n % 2 === 0,
+  created_by_id: (n % 2) + 1, ...stamps(n),
+}))
 
-let services: Service[] = [
-  {
-    id: 1, name: 'Corporate Security', description: 'Comprehensive security solutions for offices and business premises.',
-    category: 'Corporate', features: ['Uniformed guards', 'Access control', 'Visitor management', '24/7 coverage'],
-    is_active: true, created_at: '2023-01-01T00:00:00Z',
-  },
-  {
-    id: 2, name: 'CCTV & Surveillance', description: 'State-of-the-art CCTV installation and monitoring services.',
-    category: 'Technology', features: ['HD cameras', 'Remote monitoring', 'Night vision', 'Cloud storage'],
-    is_active: true, created_at: '2023-01-01T00:00:00Z',
-  },
-  {
-    id: 3, name: 'Residential Security', description: 'Protecting Nairobi homes with professional security personnel.',
-    category: 'Residential', features: ['Home patrols', 'Estate security', 'Emergency response'],
-    is_active: true, created_at: '2023-01-01T00:00:00Z',
-  },
-  {
-    id: 4, name: 'Event Security', description: 'Crowd management and security for events of all sizes.',
-    category: 'Events', features: ['Crowd control', 'VIP protection', 'Access control', 'Emergency planning'],
-    is_active: false, created_at: '2023-06-01T00:00:00Z',
-  },
-]
+const team: TeamMember[] = make(4, (n) => ({
+  id: n, name: `Sample Person ${n}`, position: pick(['Site Supervisor', 'CCTV Technician'], n), department: pick(['Guarding', 'CCTV & Electronics'], n),
+  email: `person${n}@example.com`, phone: null, bio: 'A sample text about this person.', published: n % 2 === 0, ...stamps(n),
+}))
 
-let users: User[] = [
-  {
-    id: 1, username: 'superadmin', email: 'super@jsecurity.co.ke', role: 'super_admin',
-    mfa_enabled: true, is_active: true, created_at: '2023-01-01T00:00:00Z', updated_at: '2023-01-01T00:00:00Z',
-  },
-  {
-    id: 2, username: 'admin', email: 'admin@jsecurity.co.ke', role: 'admin',
-    mfa_enabled: false, is_active: true, created_at: '2023-01-15T00:00:00Z', updated_at: '2023-01-15T00:00:00Z',
-  },
-  {
-    id: 3, username: 'editor', email: 'editor@jsecurity.co.ke', role: 'editor',
-    mfa_enabled: false, is_active: true, created_at: '2023-02-01T00:00:00Z', updated_at: '2023-02-01T00:00:00Z',
-  },
-]
+const services: Service[] = make(4, (n) => ({
+  id: n, name: `Sample Service ${n}`, description: 'A sample text about this service.', category: pick(['Guarding', 'CCTV & Surveillance'], n),
+  features: ['Sample point'], is_active: n !== 4, ...stamps(n),
+}))
 
-let auditLogs: AuditLog[] = [
-  {
-    id: 1, user_id: 1, action: 'CREATE', entity_type: 'BlogPost', entity_id: 1,
-    new_values: { title: 'Top 5 Corporate Security Tips for 2024' },
-    timestamp: '2024-01-10T08:05:00Z', ip_address: '127.0.0.1',
-  },
-  {
-    id: 2, user_id: 2, action: 'UPDATE', entity_type: 'Service', entity_id: 1,
-    old_values: { is_active: false }, new_values: { is_active: true },
-    timestamp: '2024-01-12T14:30:00Z', ip_address: '127.0.0.1',
-  },
-  {
-    id: 3, user_id: 1, action: 'DELETE', entity_type: 'Review', entity_id: 5,
-    old_values: { name: 'Spam Review' },
-    timestamp: '2024-01-18T09:15:00Z', ip_address: '127.0.0.1',
-  },
-]
+const messages: ContactMessage[] = make(3, (n) => ({
+  id: n, name: `Sample Visitor ${n}`, email: `visitor${n}@example.com`, phone: '', company: '', message: 'This is a sample message.',
+  handled: n === 1, created_at: day(n),
+}))
 
-let nextId = { blog: 4, reviews: 4, team: 5, services: 5, users: 4, audit: 4 }
+const logs: AuditLog[] = []
 
-function now() { return new Date().toISOString() }
-
-function paginate<T>(items: T[], skip: number, limit: number) {
-  return { items: items.slice(skip, skip + limit), total: items.length, skip, limit }
+interface Table {
+  rows: Row[]
+  entity: string
+  search: string[]
+  /** Who may use it. */
+  role: UserRole
+  /** The field that puts an entry on the website. */
+  online?: string
 }
 
-function addAudit(action: AuditLog['action'], entity_type: string, entity_id: number, old_values?: any, new_values?: any) {
-  auditLogs.unshift({
-    id: nextId.audit++, user_id: 1, action, entity_type, entity_id,
-    old_values, new_values, timestamp: now(), ip_address: '127.0.0.1',
+const table = (rows: unknown[], entity: string, search: string[], role: UserRole, online?: string): Table => ({
+  rows: rows as Row[], entity, search, role, online,
+})
+
+const tables: Record<string, Table> = {
+  blog: table(blog, 'blog', ['title', 'author'], 'editor', 'published'),
+  reviews: table(reviews, 'review', ['name', 'quote'], 'editor', 'verified'),
+  team: table(team, 'team', ['name', 'position'], 'admin', 'published'),
+  services: table(services, 'service', ['name', 'description'], 'admin', 'is_active'),
+  messages: table(messages, 'message', ['name', 'email', 'message'], 'admin'),
+  'audit-logs': table(logs, '', ['username', 'entity_id'], 'admin'),
+  users: table(users, 'user', ['username', 'email'], 'super_admin'),
+}
+
+const listPage = (rows: Row[], params: URLSearchParams, search: string[]) => {
+  const skip = Number(params.get('skip') ?? 0)
+  const limit = Number(params.get('limit') ?? 20)
+  const found = rows.filter((row) =>
+    [...params].every(([name, value]) => {
+      if (name === 'skip' || name === 'limit') return true
+      if (name === 'search') return search.some((field) => String(row[field]).toLowerCase().includes(value.toLowerCase()))
+      if (name === 'min_rating') return Number(row.rating) >= Number(value)
+      return String(row[name]) === value
+    }),
+  )
+  return { items: found.slice(skip, skip + limit).map((row) => ({ ...row })), total: found.length, skip, limit }
+}
+
+const note = (user: User, action: AuditLog['action'], entity_type: string, id: number, old_values: Row | null, new_values: Row | null) => {
+  logs.unshift({
+    id: logs.length + 1, user_id: user.id, username: user.username, action, entity_type, entity_id: id,
+    old_values, new_values, timestamp: now(), ip_address: null,
   })
 }
 
-// ── Route handler ──────────────────────────────────────────────────────────────
+const isRole = (value: unknown): value is UserRole => roles.includes(value as UserRole)
 
-export function mockRequest(method: string, path: string, body?: any): any {
-  // strip query string for routing
-  const [pathname, qs] = path.split('?')
-  const params = new URLSearchParams(qs || '')
-  const skip = Number(params.get('skip') || 0)
-  const limit = Number(params.get('limit') || 10)
+const answerAuth = (step: string, body: Row, user: User | undefined) => {
+  if (step === 'demo' && isRole(body.role)) return { access_token: body.role, refresh_token: body.role }
+  if (step === 'refresh') return { access_token: body.refresh_token, refresh_token: body.refresh_token }
+  if (step === 'logout') return null
+  if (step === 'me' && user) return { ...user }
+  throw new ServerError('This does not work in the demo. It needs the real server.', 400)
+}
 
-  // ── Blog ──────────────────────────────────────────────────────────────────
-  if (pathname === '/blog') {
-    if (method === 'GET') {
-      const cat = params.get('category')
-      const filtered = cat ? blogPosts.filter(p => p.category === cat) : blogPosts
-      return paginate(filtered, skip, limit)
-    }
-    if (method === 'POST') {
-      const post: BlogPost = { id: nextId.blog++, ...body, published_at: body.published ? now() : null, created_at: now(), updated_at: now() }
-      blogPosts.unshift(post)
-      addAudit('CREATE', 'BlogPost', post.id, undefined, body)
-      return post
-    }
-  }
-  const blogMatch = pathname.match(/^\/blog\/(\d+)$/)
-  if (blogMatch) {
-    const id = Number(blogMatch[1])
-    const idx = blogPosts.findIndex(p => p.id === id)
-    if (method === 'GET') return blogPosts[idx]
-    if (method === 'PUT' && idx !== -1) {
-      const old = { ...blogPosts[idx] }
-      blogPosts[idx] = { ...blogPosts[idx], ...body, updated_at: now() }
-      addAudit('UPDATE', 'BlogPost', id, old, body)
-      return blogPosts[idx]
-    }
-    if (method === 'DELETE' && idx !== -1) {
-      const old = blogPosts.splice(idx, 1)[0]
-      addAudit('DELETE', 'BlogPost', id, old)
-      return {}
-    }
+/** Answers like the server would. The token of the demo is simply the name of the role. */
+export const answerWithSamples = (method: string, path: string, body: unknown, token?: string): unknown => {
+  const url = new URL(path, 'http://demo')
+  const [, area, second, step, last] = url.pathname.split('/')
+  const values = (body ?? {}) as Row
+  const user = users.find((one) => one.id === roles.indexOf(token as UserRole) + 1)
+
+  if (area === 'auth') return answerAuth(second, values, user)
+  if (area === 'public') {
+    const { rows, online } = tables[second]
+    return listPage(rows.filter((row) => row[online]), url.searchParams, [])
   }
 
-  // ── Reviews ───────────────────────────────────────────────────────────────
-  if (pathname === '/reviews') {
-    if (method === 'GET') {
-      const svc = params.get('service')
-      const filtered = svc ? reviews.filter(r => r.service === svc) : reviews
-      return paginate(filtered, skip, limit)
+  const found = tables[area]
+  if (!found) throw new ServerError('This does not exist.', 404)
+  if (!user) throw new ServerError('Please sign in.', 401)
+  if (roles.indexOf(user.role) < roles.indexOf(found.role)) throw new ServerError('Your role does not allow this.', 403)
+  const { rows, entity, search, online } = found
+
+  if (method === 'GET') return listPage(rows, url.searchParams, search)
+
+  if (method === 'POST') {
+    const row: Row = {
+      ...(area === 'users' ? { is_active: true, mfa_enabled: false } : { created_by_id: user.id }),
+      ...values, id: Math.max(0, ...rows.map((one) => one.id)) + 1, created_at: now(), updated_at: now(),
     }
-    if (method === 'POST') {
-      const review: Review = { id: nextId.reviews++, ...body, date: now().slice(0, 10), created_at: now() }
-      reviews.unshift(review)
-      addAudit('CREATE', 'Review', review.id, undefined, body)
-      return review
-    }
-  }
-  const reviewMatch = pathname.match(/^\/reviews\/(\d+)$/)
-  if (reviewMatch) {
-    const id = Number(reviewMatch[1])
-    const idx = reviews.findIndex(r => r.id === id)
-    if (method === 'GET') return reviews[idx]
-    if (method === 'PUT' && idx !== -1) {
-      const old = { ...reviews[idx] }
-      reviews[idx] = { ...reviews[idx], ...body }
-      addAudit('UPDATE', 'Review', id, old, body)
-      return reviews[idx]
-    }
-    if (method === 'DELETE' && idx !== -1) {
-      const old = reviews.splice(idx, 1)[0]
-      addAudit('DELETE', 'Review', id, old)
-      return {}
-    }
+    delete row.password
+    if (area === 'blog') row.published_at = values.published ? now() : null
+    rows.unshift(row)
+    note(user, 'CREATE', entity, row.id, null, { ...row })
+    return { ...row }
   }
 
-  // ── Team ──────────────────────────────────────────────────────────────────
-  if (pathname === '/team') {
-    if (method === 'GET') {
-      const dept = params.get('department')
-      const filtered = dept ? teamMembers.filter(t => t.department === dept) : teamMembers
-      return paginate(filtered, skip, limit)
-    }
-    if (method === 'POST') {
-      const member: TeamMember = { id: nextId.team++, ...body, created_at: now() }
-      teamMembers.push(member)
-      addAudit('CREATE', 'TeamMember', member.id, undefined, body)
-      return member
-    }
-  }
-  const teamMatch = pathname.match(/^\/team\/(\d+)$/)
-  if (teamMatch) {
-    const id = Number(teamMatch[1])
-    const idx = teamMembers.findIndex(t => t.id === id)
-    if (method === 'GET') return teamMembers[idx]
-    if (method === 'PUT' && idx !== -1) {
-      const old = { ...teamMembers[idx] }
-      teamMembers[idx] = { ...teamMembers[idx], ...body }
-      addAudit('UPDATE', 'TeamMember', id, old, body)
-      return teamMembers[idx]
-    }
-    if (method === 'DELETE' && idx !== -1) {
-      const old = teamMembers.splice(idx, 1)[0]
-      addAudit('DELETE', 'TeamMember', id, old)
-      return {}
-    }
+  const at = rows.findIndex((row) => row.id === Number(second))
+  if (at < 0) throw new ServerError('This entry no longer exists.', 404)
+  const old = rows[at]
+  if (user.role === 'editor' && (old.created_by_id !== user.id || old[online])) {
+    throw new ServerError('Editors can only change their own entries that are not on the website yet.', 403)
   }
 
-  // ── Services ──────────────────────────────────────────────────────────────
-  if (pathname === '/services') {
-    if (method === 'GET') {
-      const cat = params.get('category')
-      const filtered = cat ? services.filter(s => s.category === cat) : services
-      return paginate(filtered, skip, limit)
-    }
-    if (method === 'POST') {
-      const service: Service = { id: nextId.services++, ...body, created_at: now() }
-      services.push(service)
-      addAudit('CREATE', 'Service', service.id, undefined, body)
-      return service
-    }
-  }
-  const serviceMatch = pathname.match(/^\/services\/(\d+)$/)
-  if (serviceMatch) {
-    const id = Number(serviceMatch[1])
-    const idx = services.findIndex(s => s.id === id)
-    if (method === 'GET') return services[idx]
-    if (method === 'PUT' && idx !== -1) {
-      const old = { ...services[idx] }
-      services[idx] = { ...services[idx], ...body }
-      addAudit('UPDATE', 'Service', id, old, body)
-      return services[idx]
-    }
-    if (method === 'DELETE' && idx !== -1) {
-      const old = services.splice(idx, 1)[0]
-      addAudit('DELETE', 'Service', id, old)
-      return {}
-    }
+  if (method === 'DELETE') {
+    rows.splice(at, 1)
+    note(user, 'DELETE', entity, old.id, old, null)
+    return null
   }
 
-  // ── Users ─────────────────────────────────────────────────────────────────
-  if (pathname === '/users') {
-    if (method === 'GET') {
-      const role = params.get('role')
-      const isActive = params.get('is_active')
-      let filtered = [...users]
-      if (role) filtered = filtered.filter(u => u.role === role)
-      if (isActive !== null) filtered = filtered.filter(u => String(u.is_active) === isActive)
-      return paginate(filtered, skip, limit)
-    }
-    if (method === 'POST') {
-      const user: User = {
-        id: nextId.users++, username: body.username, email: body.email,
-        role: body.role, mfa_enabled: false, is_active: true, created_at: now(), updated_at: now(),
-      }
-      users.push(user)
-      addAudit('CREATE', 'User', user.id, undefined, { username: body.username, role: body.role })
-      return user
-    }
-  }
-  const userRoleMatch = pathname.match(/^\/users\/(\d+)\/role$/)
-  if (userRoleMatch) {
-    const id = Number(userRoleMatch[1])
-    const idx = users.findIndex(u => u.id === id)
-    if (method === 'PUT' && idx !== -1) {
-      const old = { role: users[idx].role }
-      users[idx] = { ...users[idx], role: body.new_role, updated_at: now() }
-      addAudit('UPDATE', 'User', id, old, { role: body.new_role })
-      return users[idx]
-    }
-  }
-  const userActivateMatch = pathname.match(/^\/users\/(\d+)\/(activate|deactivate)$/)
-  if (userActivateMatch) {
-    const id = Number(userActivateMatch[1])
-    const action = userActivateMatch[2]
-    const idx = users.findIndex(u => u.id === id)
-    if (method === 'PUT' && idx !== -1) {
-      users[idx] = { ...users[idx], is_active: action === 'activate', updated_at: now() }
-      addAudit('UPDATE', 'User', id, undefined, { is_active: action === 'activate' })
-      return users[idx]
-    }
-  }
-  const userMatch = pathname.match(/^\/users\/(\d+)$/)
-  if (userMatch) {
-    const id = Number(userMatch[1])
-    const idx = users.findIndex(u => u.id === id)
-    if (method === 'GET') return users[idx]
-    if (method === 'PUT' && idx !== -1) {
-      const old = { ...users[idx] }
-      users[idx] = { ...users[idx], ...body, updated_at: now() }
-      addAudit('UPDATE', 'User', id, old, body)
-      return users[idx]
-    }
-  }
-
-  // ── Audit ─────────────────────────────────────────────────────────────────
-  if (pathname === '/audit' && method === 'GET') {
-    return paginate(auditLogs, skip, limit)
-  }
-
-  // ── Auth (no-ops in mock mode) ────────────────────────────────────────────
-  if (pathname === '/auth/logout') return {}
-  if (pathname === '/auth/mfa/setup') return { qr_code: '', secret: '' }
-  if (pathname === '/auth/mfa/verify') return { access_token: 'mock-token', refresh_token: 'mock-refresh', token_type: 'bearer' }
-
-  throw new Error(`Mock: unhandled ${method} ${path}`)
+  const change: Record<string, unknown> =
+    step === 'activate' ? { is_active: true }
+      : step === 'deactivate' ? { is_active: false }
+        : step === 'mfa' && last === 'reset' ? { mfa_enabled: false }
+          : { ...values }
+  delete change.seen_updated_at
+  delete change.password
+  if (area === 'blog' && change.published && !old.published_at) change.published_at = now()
+  rows[at] = { ...old, ...change, updated_at: now() }
+  const before = Object.fromEntries(Object.keys(change).map((name) => [name, old[name]])) as Row
+  note(user, 'UPDATE', entity, old.id, before, change as Row)
+  return { ...rows[at] }
 }

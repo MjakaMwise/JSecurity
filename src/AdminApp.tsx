@@ -1,114 +1,74 @@
+import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Route, Routes } from "react-router-dom";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { Toaster } from "@/components/ui/toaster";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { usePageMeta } from "@/hooks/usePageMeta";
-import { AuthProvider } from "@/hooks/useAuth";
+import type { UserRole } from "@/api/users";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { AuthProvider } from "@/components/admin/AuthProvider";
 import { ProtectedRoute } from "@/components/admin/ProtectedRoute";
-import { LoginPage } from "./pages/admin/LoginPage";
-import { MFASetupPage } from "./pages/admin/MFASetupPage";
-import { MFAVerifyPage } from "./pages/admin/MFAVerifyPage";
-import { AdminIndexPage } from "./pages/admin/AdminIndexPage";
-import { BlogManagementPage } from "./pages/admin/BlogManagementPage";
-import { ReviewsManagementPage } from "./pages/admin/ReviewsManagementPage";
-import { TeamManagementPage } from "./pages/admin/TeamManagementPage";
-import { ServicesManagementPage } from "./pages/admin/ServicesManagementPage";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { ServerError } from "@/lib/server";
+import { AccountPage } from "./pages/admin/AccountPage";
 import { AuditLogsPage } from "./pages/admin/AuditLogsPage";
+import { BlogManagementPage } from "./pages/admin/BlogManagementPage";
+import { LoginPage } from "./pages/admin/LoginPage";
+import { MessagesPage } from "./pages/admin/MessagesPage";
+import { MFAVerifyPage } from "./pages/admin/MFAVerifyPage";
+import { ReviewsManagementPage } from "./pages/admin/ReviewsManagementPage";
+import { ServicesManagementPage } from "./pages/admin/ServicesManagementPage";
+import { TeamManagementPage } from "./pages/admin/TeamManagementPage";
 import { UserManagementPage } from "./pages/admin/UserManagementPage";
 import NotFound from "./pages/NotFound.tsx";
 
-const queryClient = new QueryClient();
+const createQueryClient = () => new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // A refusal stays a refusal. Only a missing answer is worth a second try.
+      retry: (count, error) => count < 1 && error instanceof ServerError && error.status === 0,
+    },
+  },
+});
 
-/** Login and admin area. App.tsx loads this file only for the addresses below. */
+const only = (role: UserRole) => (
+  <ProtectedRoute requiredRole={role}>
+    <AdminLayout>
+      <Outlet />
+    </AdminLayout>
+  </ProtectedRoute>
+);
+
+/** Login and admin area. App.tsx loads this file only for the addresses below, and only when there is a server. */
 const AdminApp = () => {
+  const [queryClient] = useState(createQueryClient);
   usePageMeta({ title: "Admin | JSecurity Ltd", noindex: true });
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Sonner />
         <AuthProvider>
           <Routes>
-            {/* Auth Routes */}
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/mfa-setup" element={<MFASetupPage />} />
             <Route path="/mfa-verify" element={<MFAVerifyPage />} />
+            <Route path="/mfa-setup" element={<Navigate to="/admin/account" replace />} />
 
-            {/* Admin Routes */}
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute requiredRole="editor">
-                  <AdminLayout>
-                    <AdminIndexPage />
-                  </AdminLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/blog"
-              element={
-                <ProtectedRoute requiredRole="editor">
-                  <AdminLayout>
-                    <BlogManagementPage />
-                  </AdminLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/reviews"
-              element={
-                <ProtectedRoute requiredRole="editor">
-                  <AdminLayout>
-                    <ReviewsManagementPage />
-                  </AdminLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/team"
-              element={
-                <ProtectedRoute requiredRole="admin">
-                  <AdminLayout>
-                    <TeamManagementPage />
-                  </AdminLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/services"
-              element={
-                <ProtectedRoute requiredRole="admin">
-                  <AdminLayout>
-                    <ServicesManagementPage />
-                  </AdminLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/audit"
-              element={
-                <ProtectedRoute requiredRole="admin">
-                  <AdminLayout>
-                    <AuditLogsPage />
-                  </AdminLayout>
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/users"
-              element={
-                <ProtectedRoute requiredRole="super_admin">
-                  <AdminLayout>
-                    <UserManagementPage />
-                  </AdminLayout>
-                </ProtectedRoute>
-              }
-            />
+            <Route element={only("editor")}>
+              <Route path="/admin" element={<Navigate to="/admin/blog" replace />} />
+              <Route path="/admin/blog" element={<BlogManagementPage />} />
+              <Route path="/admin/reviews" element={<ReviewsManagementPage />} />
+              <Route path="/admin/account" element={<AccountPage />} />
+            </Route>
+            <Route element={only("admin")}>
+              <Route path="/admin/team" element={<TeamManagementPage />} />
+              <Route path="/admin/services" element={<ServicesManagementPage />} />
+              <Route path="/admin/messages" element={<MessagesPage />} />
+              <Route path="/admin/audit" element={<AuditLogsPage />} />
+            </Route>
+            <Route element={only("super_admin")}>
+              <Route path="/admin/users" element={<UserManagementPage />} />
+            </Route>
 
-            {/* 404 */}
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>

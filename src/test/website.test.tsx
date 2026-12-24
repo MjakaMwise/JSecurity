@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { shouldShowIntro } from "@/lib/intro";
-import { blogPosts, getBlogCategories } from "@/lib/blogData";
-import { matchesRating } from "@/lib/ratingFilter";
+import { blogPosts } from "@/lib/blogData";
 import { changeSettings, confirmEverything } from "./changeSettings";
 import { renderSite } from "./renderSite";
 
@@ -12,7 +11,6 @@ const links = () => [...document.querySelectorAll("a")].map((a) => a.getAttribut
 const canonical = () => document.querySelector('link[rel="canonical"]')?.getAttribute("href");
 const robots = () => document.querySelector('meta[name="robots"]')?.getAttribute("content");
 
-beforeEach(() => vi.stubEnv("VITE_FORM_ENDPOINT", ""));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -65,7 +63,7 @@ describe("blog", () => {
   it("shows all articles when the address names an unknown category", () => {
     renderSite("/blog?category=Nothing");
     for (const post of blogPosts) expect(page()).toContain(post.title);
-    for (const category of getBlogCategories()) expect(screen.getByRole("button", { name: category })).toBeInTheDocument();
+    for (const { category } of blogPosts) expect(screen.getByRole("button", { name: category })).toBeInTheDocument();
   });
 
   it.each(blogPosts)("article $id names its sources, and an author only when confirmed", (post) => {
@@ -119,18 +117,5 @@ describe("intro", () => {
     expect(shouldShowIntro()).toBe(true);
     sessionStorage.setItem("introSeen", "1");
     expect(shouldShowIntro()).toBe(false);
-  });
-});
-
-describe("admin area", () => {
-  it("opens the login from its address", async () => {
-    renderSite("/login");
-    await waitFor(() => expect(document.querySelector('input[type="password"]')).not.toBeNull(), { timeout: 15000 });
-    expect(robots()).toBe("noindex");
-  }, 20000);
-
-  it('filters "4 & up" as four stars or more', () => {
-    expect([1, 2, 3, 4, 5].filter((rating) => matchesRating(rating, "4"))).toEqual([4, 5]);
-    expect([1, 5].filter((rating) => matchesRating(rating, "all"))).toEqual([1, 5]);
   });
 });

@@ -1,176 +1,60 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
-import { Loader2 } from 'lucide-react'
+import type { TeamMember, TeamMemberValues } from '@/api/team'
+import { Form } from '@/components/ui/form'
+import { DEPARTMENTS, POSITIONS } from '@/content/categories'
+import { ChoiceField, FormButtons, SwitchField, TextField } from './fields'
+import { saveForm } from './entryForm'
+import type { EntryFormProps } from './entryForm'
 
-const teamFormSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  position: z.string().min(2, 'Position must be at least 2 characters'),
-  bio: z.string().optional(),
-  email: z.string().email('Invalid email address'),
-  phone: z.string().min(10, 'Phone must be at least 10 digits'),
+const schema = z.object({
+  name: z.string().trim().min(2, 'Please write the name').max(150, 'Please use a shorter name'),
+  position: z.string().min(1, 'Please choose a job'),
+  department: z.string().min(1, 'Please choose a department'),
+  email: z.string().trim().email('Please check the email address').or(z.literal('')),
+  phone: z.string().trim().max(30, 'Please check the phone number').regex(/^\+?[0-9 ()/.-]{7,}$/, 'Please check the phone number').or(z.literal('')),
+  bio: z.string().trim().max(1000, 'Please use 1000 characters at most'),
+  published: z.boolean(),
 })
 
-type TeamFormValues = z.infer<typeof teamFormSchema>
+type Fields = z.infer<typeof schema>
 
-interface TeamFormProps {
-  onSubmit: (data: TeamFormValues) => Promise<void>
-  isLoading: boolean
-  defaultValues?: Partial<TeamFormValues>
-  isEditMode?: boolean
-}
-
-const POSITIONS = ['Lead Developer', 'Designer', 'Project Manager', 'QA Engineer', 'DevOps', 'Product Owner']
-const DEPARTMENTS = ['Engineering', 'Design', 'Product', 'Operations', 'Marketing']
-
-export function TeamForm({ onSubmit, isLoading, defaultValues, isEditMode }: TeamFormProps) {
-  const form = useForm<TeamFormValues>({
-    resolver: zodResolver(teamFormSchema),
+export function TeamForm({ item, onSave, onCancel }: EntryFormProps<TeamMember, TeamMemberValues>) {
+  const form = useForm<Fields>({
+    resolver: zodResolver(schema),
     defaultValues: {
-      name: '',
-      position: '',
-      bio: '',
-      email: '',
-      phone: '',
-      ...defaultValues,
+      name: item?.name ?? '',
+      position: item?.position ?? '',
+      department: item?.department ?? '',
+      email: item?.email ?? '',
+      phone: item?.phone ?? '',
+      bio: item?.bio ?? '',
+      published: item?.published ?? false,
     },
   })
 
-  const handleSubmit = async (values: TeamFormValues) => {
-    await onSubmit(values)
-  }
+  const submit = (values: Fields) =>
+    saveForm(form, () => onSave({ ...(values as Required<Fields>), email: values.email || null, phone: values.phone || null }))
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-        {/* Name */}
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Name</FormLabel>
-              <FormControl>
-                <Input placeholder="Team member name" {...field} disabled={isLoading} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Position & Email */}
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="position"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Position</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isLoading}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select position" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {POSITIONS.map(pos => (
-                      <SelectItem key={pos} value={pos}>
-                        {pos}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Email</FormLabel>
-                <FormControl>
-                  <Input type="email" placeholder="email@example.com" {...field} disabled={isLoading} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+      <form onSubmit={form.handleSubmit(submit)} className="space-y-6">
+        <TextField form={form} name="name" label="Name" />
+        <div className="grid sm:grid-cols-2 gap-6 sm:gap-4">
+          <ChoiceField form={form} name="position" label="Job" options={POSITIONS} />
+          <ChoiceField form={form} name="department" label="Department" options={DEPARTMENTS} />
+          <TextField form={form} name="email" label="Email (optional)" type="email" />
+          <TextField form={form} name="phone" label="Phone (optional)" type="tel" placeholder="+254 7XX XXX XXX" />
         </div>
-
-        {/* Phone */}
-        <FormField
-          control={form.control}
-          name="phone"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Phone</FormLabel>
-              <FormControl>
-                <Input placeholder="+1 (555) 000-0000" {...field} disabled={isLoading} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
+        <TextField form={form} name="bio" label="About this person (optional)" rows={4} />
+        <SwitchField
+          form={form}
+          name="published"
+          label="Show on the website"
+          description="Visitors see the name, the job, the department and the text, never the email address or the phone number. Ask the person first."
         />
-
-        {/* Bio */}
-        <FormField
-          control={form.control}
-          name="bio"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Bio</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder="Team member bio"
-                  {...field}
-                  disabled={isLoading}
-                  rows={4}
-                />
-              </FormControl>
-              <FormDescription>{field.value?.length || 0} characters</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Submit Button */}
-        <div className="flex gap-2 justify-end pt-4 border-t">
-          <Button variant="outline" type="button" disabled={isLoading}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isLoading} className="bg-blue-600 hover:bg-blue-700">
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {isEditMode ? 'Updating...' : 'Creating...'}
-              </>
-            ) : (
-              isEditMode ? 'Update Member' : 'Add Member'
-            )}
-          </Button>
-        </div>
+        <FormButtons isSaving={form.formState.isSubmitting} label={item ? 'Save Person' : 'Add Person'} onCancel={onCancel} />
       </form>
     </Form>
   )
