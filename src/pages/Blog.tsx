@@ -1,25 +1,29 @@
-import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import { animate, stagger, onScroll } from "animejs";
+import { useEffect, useRef } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { animate, stagger } from "animejs";
 import { Button } from "@/components/ui/button";
 import AnimatedTabs from "@/components/aceternity/AnimatedTabs";
 import ThreeDCard from "@/components/aceternity/ThreeDCard";
 import TracingBeam from "@/components/aceternity/TracingBeam";
 import BackgroundBoxes from "@/components/aceternity/BackgroundBoxes";
-import { blogPosts } from "@/lib/blogData";
-
-const categories = [
-  { title: "All", value: "All" },
-  { title: "Cybersecurity", value: "Cybersecurity" },
-  { title: "Physical Security", value: "Physical Security" },
-  { title: "Agentic AI", value: "Agentic AI" },
-  { title: "Forensics", value: "Forensics" },
-  { title: "Consulting", value: "Consulting" },
-];
+import { site } from "@/content/site";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { blogPosts, getAuthor, getBlogCategories, getReadTime } from "@/lib/blogData";
 
 const Blog = () => {
-  const [active, setActive] = useState("All");
-  const navigate = useNavigate();
+  usePageMeta({
+    title: `Security Blog | ${site.name}`,
+    description: "Short articles about cybersecurity, physical security, forensics and data protection in Kenya, with sources.",
+  });
+
+  // The filter is part of the address, so "back" from an article returns to the same list.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const categories = ["All", ...getBlogCategories()];
+  const wanted = searchParams.get("category");
+  const active = categories.includes(wanted) ? wanted : "All";
+  const setActive = (category: string) =>
+    setSearchParams(category === "All" ? {} : { category }, { replace: true });
+
   const gridRef = useRef<HTMLDivElement>(null);
   const filtered = active === "All" ? blogPosts : blogPosts.filter((p) => p.category === active);
   const featured = filtered.find((p) => p.featured);
@@ -59,22 +63,24 @@ const Blog = () => {
       {/* Filters + Grid */}
       <section className="section-padding" style={{ background: "#0D1B45" }}>
         <div className="container mx-auto">
-          <AnimatedTabs tabs={categories} activeTab={active} onTabChange={setActive} className="mb-10" />
+          <AnimatedTabs tabs={categories.map((category) => ({ title: category, value: category }))} activeTab={active} onTabChange={setActive} className="mb-10" />
 
           {/* Featured */}
           {featured && (
-            <div className="mb-8 cursor-pointer" onClick={() => navigate(`/blog/${featured.id}`)}>
+            <div className="mb-8">
               <ThreeDCard className="w-full">
-                <div className="p-6 md:p-8 rounded-lg transition-all duration-300 hover:shadow-lg" style={{ background: "#0F2050", border: "1px solid rgba(0,212,255,0.15)" }}>
+                <div className="relative p-6 md:p-8 rounded-lg transition-all duration-300 hover:shadow-lg" style={{ background: "#0F2050", border: "1px solid rgba(0,212,255,0.15)" }}>
                   <span className="badge-pill text-[10px] mb-4 inline-block">{featured.category}</span>
-                  <h2 className="text-2xl md:text-3xl font-display font-black leading-tight mb-3 hover:text-cyan-400 transition-colors" style={{ color: "#FFFFFF" }}>{featured.title}</h2>
+                  <h2 className="text-2xl md:text-3xl font-display font-black leading-tight mb-3 hover:text-cyan-400 transition-colors" style={{ color: "#FFFFFF" }}>
+                    <Link to={`/blog/${featured.id}`} className="after:absolute after:inset-0">{featured.title}</Link>
+                  </h2>
                   <p className="mb-4 max-w-2xl text-sm font-light leading-relaxed" style={{ color: "#B0BED1" }}>{featured.excerpt}</p>
-                  <div className="flex items-center gap-4 text-xs" style={{ color: "#008CBF" }}>
-                    <span>{featured.author}</span>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: "#008CBF" }}>
+                    <span>{getAuthor(featured)}</span>
                     <span style={{ color: "rgba(0,212,255,0.3)" }}>|</span>
-                    <span>{featured.date}</span>
+                    <span>Updated {featured.date}</span>
                     <span style={{ color: "rgba(0,212,255,0.3)" }}>|</span>
-                    <span>{featured.readTime} read</span>
+                    <span>{getReadTime(featured)} read</span>
                   </div>
                 </div>
               </ThreeDCard>
@@ -87,15 +93,16 @@ const Blog = () => {
               {rest.map((post) => (
                 <div 
                   key={post.id} 
-                  className="blog-card rounded-lg p-6 flex flex-col transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer"
+                  className="blog-card relative rounded-lg p-6 flex flex-col transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
                   style={{ background: "#0F2050", border: "1px solid rgba(0,212,255,0.12)", willChange: "transform" }}
-                  onClick={() => navigate(`/blog/${post.id}`)}
                 >
                   <div className="flex items-center gap-3 mb-3">
                     <span className="badge-pill text-[10px]">{post.category}</span>
-                    <span className="text-xs" style={{ color: "#008CBF" }}>{post.readTime} read</span>
+                    <span className="text-xs" style={{ color: "#008CBF" }}>{getReadTime(post)} read</span>
                   </div>
-                  <h3 className="text-base font-display font-bold mb-2 leading-tight hover:text-cyan-400 transition-colors" style={{ color: "#FFFFFF" }}>{post.title}</h3>
+                  <h3 className="text-base font-display font-bold mb-2 leading-tight hover:text-cyan-400 transition-colors" style={{ color: "#FFFFFF" }}>
+                    <Link to={`/blog/${post.id}`} className="after:absolute after:inset-0">{post.title}</Link>
+                  </h3>
                   <p className="text-sm mb-4 flex-1" style={{ color: "#B0BED1" }}>{post.excerpt}</p>
                   <div className="flex flex-wrap gap-1.5 mb-3">
                     {post.tags.map((t) => (
@@ -103,8 +110,8 @@ const Blog = () => {
                     ))}
                   </div>
                   <div className="flex items-center justify-between text-xs" style={{ color: "#008CBF" }}>
-                    <span>{post.author}</span>
-                    <span>{post.date}</span>
+                    <span>{getAuthor(post)}</span>
+                    <span>Updated {post.date}</span>
                   </div>
                 </div>
               ))}
@@ -114,23 +121,19 @@ const Blog = () => {
       </section>
 
       {/* Newsletter */}
-      <section className="section-padding" style={{ background: "#07122E" }}>
-        <div className="container mx-auto text-center max-w-xl">
-          <h2 className="text-2xl md:text-3xl font-display font-black leading-tight mb-3" style={{ color: "#FFFFFF" }}>
-            Stay Ahead of<br /><em className="font-normal italic" style={{ color: "#00D4FF" }}>Threats</em>
-          </h2>
-          <p className="mb-6 text-sm font-light" style={{ color: "#B0BED1" }}>Get weekly security intelligence delivered to your inbox.</p>
-          <div className="flex gap-3 max-w-md mx-auto">
-            <input
-              type="email"
-              placeholder="Enter your email"
-              className="flex-1 h-11 rounded-lg px-4 text-sm focus:outline-none focus:ring-1"
-              style={{ background: "#0F2050", border: "1px solid rgba(0,212,255,0.15)", color: "#FFFFFF" }}
-            />
-            <Button style={{ background: "#00D4FF", color: "#07122E" }}>Subscribe</Button>
+      {site.newsletterUrl && (
+        <section className="section-padding" style={{ background: "#07122E" }}>
+          <div className="container mx-auto text-center max-w-xl">
+            <h2 className="text-2xl md:text-3xl font-display font-black leading-tight mb-3" style={{ color: "#FFFFFF" }}>
+              Stay Ahead of<br /><em className="font-normal italic" style={{ color: "#00D4FF" }}>Threats</em>
+            </h2>
+            <p className="mb-6 text-sm font-light" style={{ color: "#B0BED1" }}>Get our articles by email. The sign-up page opens in a new tab.</p>
+            <Button asChild style={{ background: "#00D4FF", color: "#07122E" }}>
+              <a href={site.newsletterUrl} target="_blank" rel="noopener noreferrer">Subscribe</a>
+            </Button>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 };

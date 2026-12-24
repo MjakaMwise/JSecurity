@@ -1,23 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { animate, createTimeline } from "animejs";
+import { useEffect } from "react";
+import { createTimeline } from "animejs";
+import { rememberIntro } from "@/lib/intro";
 
+/** A short intro on top of the page, which is already there underneath. A click or a key ends it. */
 const LoadingScreen = ({ onComplete }: { onComplete: () => void }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [progress, setProgress] = useState(0);
-
   useEffect(() => {
-    const tl = createTimeline({
-      defaults: { ease: "outExpo" },
-      onComplete: () => {
-        setTimeout(onComplete, 300);
-      },
-    });
+    rememberIntro();
+
+    const tl = createTimeline({ defaults: { ease: "outExpo" }, onComplete });
 
     // Scanning line
     tl.add(".loading-scan-line", {
-      translateY: ["-100%", "400%"],
-      duration: 1500,
-      loop: 2,
+      top: ["0%", "100%"],
+      duration: 1000,
       ease: "linear",
     }, 0);
 
@@ -25,63 +20,53 @@ const LoadingScreen = ({ onComplete }: { onComplete: () => void }) => {
     tl.add(".loading-logo-j", {
       opacity: [0, 1],
       translateY: [20, 0],
-      duration: 800,
-    }, 200);
+      duration: 500,
+    }, 0);
 
     // Logo SECURITY text
     tl.add(".loading-logo-text", {
       opacity: [0, 1],
       translateX: [-20, 0],
-      duration: 800,
-    }, 500);
+      duration: 500,
+    }, 150);
 
-    // Progress counter
-    const progressObj = { value: 0 };
-    tl.add(progressObj, {
-      value: [0, 100],
-      duration: 2500,
-      ease: "inOutQuad",
-      onUpdate: () => {
-        setProgress(Math.round(progressObj.value));
-      },
+    // Line and motto
+    tl.add(".loading-line", {
+      scaleX: [0, 1],
+      duration: 700,
     }, 200);
-
-    // Status texts
-    tl.add(".loading-status", {
-      opacity: [0, 1, 0],
-      duration: 800,
-      delay: (_el: Element, i: number) => i * 600,
+    tl.add(".loading-motto", {
+      opacity: [0, 1],
+      duration: 500,
     }, 300);
 
     // Fade out entire screen
     tl.add(".loading-container", {
       opacity: [1, 0],
-      duration: 500,
-    }, 2800);
+      duration: 250,
+      ease: "linear",
+    }, 1000);
 
-    return () => { tl.pause(); };
+    // Animations rest while the tab is in the background. The page must not wait for them.
+    const fallback = window.setTimeout(onComplete, 2500);
+    window.addEventListener("keydown", onComplete);
+
+    return () => {
+      tl.pause();
+      window.clearTimeout(fallback);
+      window.removeEventListener("keydown", onComplete);
+    };
   }, [onComplete]);
-
-  const statusTexts = [
-    "INITIALIZING SECURE CONNECTION",
-    "LOADING THREAT DATABASE",
-    "ESTABLISHING ENCRYPTED TUNNEL",
-    "SYSTEM READY",
-  ];
 
   return (
     <div
-      ref={containerRef}
       className="loading-container fixed inset-0 z-[9999] flex flex-col items-center justify-center"
       style={{ background: "#07122E" }}
+      onClick={onComplete}
+      aria-hidden="true"
     >
       {/* Scan line */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div
-          className="loading-scan-line absolute left-0 right-0 h-px"
-          style={{ background: "#00D4FF", opacity: 0.6 }}
-        />
-      </div>
+      <div className="loading-scan-line absolute left-0 right-0 h-px pointer-events-none" style={{ background: "#00D4FF", opacity: 0.6 }} />
 
       {/* Grid background */}
       <div className="absolute inset-0 pointer-events-none" style={{
@@ -108,30 +93,10 @@ const LoadingScreen = ({ onComplete }: { onComplete: () => void }) => {
         </span>
       </div>
 
-      {/* Progress bar */}
-      <div className="w-64 h-px mb-4" style={{ background: "rgba(0,212,255,0.2)" }}>
-        <div
-          className="h-full transition-all duration-100"
-          style={{ background: "#00D4FF", width: `${progress}%` }}
-        />
-      </div>
+      <div className="loading-line w-64 h-px mb-4" style={{ background: "#00D4FF" }} />
 
-      {/* Progress counter */}
-      <div className="font-mono text-sm mb-6" style={{ color: "#00D4FF" }}>
-        {String(progress).padStart(3, "0")}%
-      </div>
-
-      {/* Status texts */}
-      <div className="h-5 relative">
-        {statusTexts.map((text, i) => (
-          <div
-            key={i}
-            className="loading-status absolute inset-0 flex items-center justify-center font-mono text-xs tracking-widest"
-            style={{ color: "#008CBF", opacity: 0 }}
-          >
-            {text}
-          </div>
-        ))}
+      <div className="loading-motto font-mono text-xs tracking-widest uppercase" style={{ color: "#B0BED1", opacity: 0 }}>
+        Your Safety. Our Mission.
       </div>
     </div>
   );

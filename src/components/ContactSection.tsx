@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Building, Copy, Mail, MapPin, MessageCircle, MessageSquare, Phone, Send, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { claims } from "@/content/claims";
 import { site } from "@/content/site";
 import {
   canBeReached,
@@ -243,6 +245,9 @@ const ContactForm = ({ mode }: { mode: NonNullable<FormMode> }) => {
           <p className="text-xs text-center" style={{ color: "#B0BED1" }}>
             {mode === "whatsapp" && "WhatsApp opens with your message. You press send there."}
             {mode === "email" && "Your email app opens with your message. You press send there."}
+            {mode === "service" && (
+              <>We use your details only to answer you. See our <Link to="/privacy" className="underline hover:text-cyan">privacy policy</Link>.</>
+            )}
           </p>
         )}
       </div>
@@ -254,6 +259,10 @@ const ContactSection = () => {
   const ways = getContactWays();
   const mode = getFormMode();
   const reachable = canBeReached();
+  const promises = [
+    claims.replyTime.confirmed && claims.replyTime.contact,
+    claims.roundTheClock.confirmed && claims.roundTheClock.contact,
+  ].filter(Boolean);
 
   const details = [
     { icon: MessageCircle, title: "WhatsApp", way: ways.whatsapp },
@@ -307,6 +316,9 @@ const ContactSection = () => {
                 </div>
               </div>
             ))}
+            {reachable && promises.length > 0 && (
+              <p className="text-sm leading-relaxed" style={{ color: "#B0BED1" }}>{promises.join(" ")}</p>
+            )}
           </div>
           {mode && <ContactForm mode={mode} />}
         </div>

@@ -96,4 +96,13 @@ describe("where a page opens", () => {
     click("filter");
     expect(scrollTo).not.toHaveBeenCalled();
   });
+
+  it("returns to the filtered list where the visitor left it", () => {
+    open("/blog");
+    scrollDownTo(700);
+    click("filter");
+    click("home");
+    click("back");
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 700, behavior: "auto" });
+  });
 });

@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Mono:wght@300;400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -155,6 +153,17 @@
     background: hsl(var(--cyan) / 0.08);
     color: hsl(var(--cyan));
     border-color: hsl(var(--cyan) / 0.35);
+  }
+
+  /* ── ARTICLES AND LEGAL PAGES ── */
+  .site-prose {
+    @apply prose prose-invert max-w-none break-words;
+    line-height: 1.8;
+    --tw-prose-body: #B0BED1;
+    --tw-prose-headings: #FFFFFF;
+    --tw-prose-bold: #FFFFFF;
+    --tw-prose-links: #00D4FF;
+    --tw-prose-bullets: #008CBF;
   }
 
   /* ── SECTION PADDING ── */

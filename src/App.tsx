@@ -1,139 +1,88 @@
-import { useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Component, lazy, Suspense, useCallback, useState } from "react";
+import type { ReactNode } from "react";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import LoadingScreen from "@/components/LoadingScreen";
 import ScrollManager from "@/components/ScrollManager";
+import { shouldShowIntro } from "@/lib/intro";
 import Index from "./pages/Index.tsx";
 import Blog from "./pages/Blog.tsx";
 import BlogDetail from "./pages/BlogDetail.tsx";
 import Reviews from "./pages/Reviews.tsx";
+import Privacy from "./pages/Privacy.tsx";
+import Terms from "./pages/Terms.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
-// Admin imports
-import { AuthProvider } from "@/hooks/useAuth";
-import { AdminLayout } from "@/components/admin/AdminLayout";
-import { ProtectedRoute } from "@/components/admin/ProtectedRoute";
-import { LoginPage } from "./pages/admin/LoginPage";
-import { MFASetupPage } from "./pages/admin/MFASetupPage";
-import { MFAVerifyPage } from "./pages/admin/MFAVerifyPage";
-import { AdminIndexPage } from "./pages/admin/AdminIndexPage";
-import { BlogManagementPage } from "./pages/admin/BlogManagementPage";
-import { ReviewsManagementPage } from "./pages/admin/ReviewsManagementPage";
-import { TeamManagementPage } from "./pages/admin/TeamManagementPage";
-import { ServicesManagementPage } from "./pages/admin/ServicesManagementPage";
-import { AuditLogsPage } from "./pages/admin/AuditLogsPage";
-import { UserManagementPage } from "./pages/admin/UserManagementPage";
+// The admin area is a separate download, so visitors of the website never load it.
+const AdminApp = lazy(() => import("./AdminApp.tsx"));
 
-const queryClient = new QueryClient();
+const isAdminPath = (pathname: string) => /^\/(admin|login|mfa-setup|mfa-verify)(\/|$)/i.test(pathname);
+
+const Notice = ({ children }: { children: ReactNode }) => (
+  <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-6 px-4 text-center text-sm">
+    {children}
+  </div>
+);
+
+/** Shown when the separate download fails, for example without a connection. */
+class LoadErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <Notice>
+        <p>This page could not be loaded. Please check your connection and try again.</p>
+        <Button onClick={() => window.location.reload()}>Try Again</Button>
+      </Notice>
+    );
+  }
+}
+
+const Website = () => (
+  <>
+    <Navbar />
+    <Routes>
+      <Route path="/" element={<Index />} />
+      <Route path="/blog" element={<Blog />} />
+      <Route path="/blog/:id" element={<BlogDetail />} />
+      <Route path="/reviews" element={<Reviews />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+    <Footer />
+  </>
+);
+
+const Pages = () => {
+  const { pathname } = useLocation();
+  if (!isAdminPath(pathname)) return <Website />;
+  return (
+    <LoadErrorBoundary>
+      <Suspense fallback={<Notice>Loading…</Notice>}>
+        <AdminApp />
+      </Suspense>
+    </LoadErrorBoundary>
+  );
+};
 
 const App = () => {
-  const [loading, setLoading] = useState(true);
+  const [intro, setIntro] = useState(() => !isAdminPath(window.location.pathname) && shouldShowIntro());
+  const endIntro = useCallback(() => setIntro(false), []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        {loading && <LoadingScreen onComplete={() => setLoading(false)} />}
-        <BrowserRouter>
-          <ScrollManager />
-          <AuthProvider>
-            <Routes>
-              {/* Public Routes */}
-              <Route path="/" element={<><Navbar /><Index /><Footer /></>} />
-              <Route path="/blog" element={<><Navbar /><Blog /><Footer /></>} />
-              <Route path="/blog/:id" element={<><Navbar /><BlogDetail /><Footer /></>} />
-              <Route path="/reviews" element={<><Navbar /><Reviews /><Footer /></>} />
-
-              {/* Auth Routes */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/mfa-setup" element={<MFASetupPage />} />
-              <Route path="/mfa-verify" element={<MFAVerifyPage />} />
-
-              {/* Admin Routes */}
-              <Route
-                path="/admin"
-                element={
-                  <ProtectedRoute requiredRole="editor">
-                    <AdminLayout>
-                      <AdminIndexPage />
-                    </AdminLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/blog"
-                element={
-                  <ProtectedRoute requiredRole="editor">
-                    <AdminLayout>
-                      <BlogManagementPage />
-                    </AdminLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/reviews"
-                element={
-                  <ProtectedRoute requiredRole="editor">
-                    <AdminLayout>
-                      <ReviewsManagementPage />
-                    </AdminLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/team"
-                element={
-                  <ProtectedRoute requiredRole="admin">
-                    <AdminLayout>
-                      <TeamManagementPage />
-                    </AdminLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/services"
-                element={
-                  <ProtectedRoute requiredRole="admin">
-                    <AdminLayout>
-                      <ServicesManagementPage />
-                    </AdminLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/audit"
-                element={
-                  <ProtectedRoute requiredRole="admin">
-                    <AdminLayout>
-                      <AuditLogsPage />
-                    </AdminLayout>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/users"
-                element={
-                  <ProtectedRoute requiredRole="super_admin">
-                    <AdminLayout>
-                      <UserManagementPage />
-                    </AdminLayout>
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* 404 */}
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </AuthProvider>
-        </BrowserRouter>
-      </TooltipProvider>
-    </QueryClientProvider>
+    <BrowserRouter>
+      {intro && <LoadingScreen onComplete={endIntro} />}
+      <ScrollManager />
+      <Pages />
+    </BrowserRouter>
   );
 };
 

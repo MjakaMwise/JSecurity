@@ -92,7 +92,12 @@ const CCTVAnimation = () => {
   }, []);
 
   return (
-    <div ref={containerRef} className="flex flex-col items-center w-full max-w-[560px] mx-auto font-mono">
+    <div
+      ref={containerRef}
+      role="img"
+      aria-label="Drawing of a security camera that watches a building at night"
+      className="flex flex-col items-center w-full max-w-[560px] mx-auto font-mono"
+    >
       <style>{`
         @keyframes cctvScanMove { 0% { transform: translateY(0); } 100% { transform: translateY(400px); } }
         @keyframes cctvCornerFlash { 0%,100% { opacity: 1 } 50% { opacity: 0.3 } }
@@ -108,7 +113,7 @@ const CCTVAnimation = () => {
       <div className="w-full flex justify-between items-center text-[11px] tracking-wider px-1 pb-2" style={{ color: "#4ade80" }}>
         <span className="flex items-center gap-1.5" style={{ color: "#f87171" }}>
           <span className="w-2 h-2 rounded-full" style={{ background: "#f87171", animation: "cctvBlink 1.2s ease-in-out infinite" }} />
-          REC
+          DEMO
         </span>
         <span id="cctv-timestamp">00:00:00</span>
         <span>CAM 01 · SECTOR 7G</span>

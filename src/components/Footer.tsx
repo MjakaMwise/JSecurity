@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { claims } from "@/content/claims";
+import { site } from "@/content/site";
 
 const Footer = () => {
   return (
@@ -10,11 +12,14 @@ const Footer = () => {
             <span className="text-xs font-medium tracking-[0.3em]" style={{ color: "#FFFFFF", fontFamily: "Calibri, sans-serif" }}>SECURITY</span>
           </Link>
           <div className="flex items-center gap-6 text-sm" style={{ color: "#B0BED1" }}>
+            <Link to="/privacy" className="hover:text-cyan transition-colors">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-cyan transition-colors">Terms</Link>
             <Link to="/#contact" className="hover:text-cyan transition-colors">Contact</Link>
           </div>
         </div>
         <div className="mt-8 text-center text-xs" style={{ color: "#B0BED1" }}>
-          &copy; { new Date().getFullYear() } JSecurity Ltd. All rights reserved. PSRA Licensed.
+          &copy; {new Date().getFullYear()} {site.name}. All rights reserved.
+          {claims.licence.confirmed && ` ${claims.licence.footer}`}
         </div>
       </div>
     </footer>

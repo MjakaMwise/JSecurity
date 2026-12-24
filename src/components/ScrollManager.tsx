@@ -76,7 +76,10 @@ const ScrollManager = () => {
     const samePage = before?.pathname === location.pathname;
     const id = location.hash.slice(1);
     if (id && goToSection(id, samePage)) return;
-    if (samePage && before.search !== location.search) return; // a filter changed, the page did not
+    if (samePage && before.search !== location.search) {
+      positions.current[entry] = window.scrollY; // a filter changed, the page stays where it is
+      return;
+    }
     window.scrollTo({ top: 0, behavior: scrollBehavior(samePage) });
   }, [entry, location, navigationType]);
 

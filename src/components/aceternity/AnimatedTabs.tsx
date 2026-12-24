@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 interface TabsProps {
   tabs: { title: string; value: string }[];
   activeTab: string;
@@ -13,6 +11,8 @@ const AnimatedTabs = ({ tabs, activeTab, onTabChange, className = "" }: TabsProp
       {tabs.map((tab) => (
         <button
           key={tab.value}
+          type="button"
+          aria-pressed={activeTab === tab.value}
           onClick={() => onTabChange(tab.value)}
           className="relative px-4 py-2 rounded-full text-sm font-medium transition-all duration-300"
           style={{

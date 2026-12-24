@@ -12,37 +12,49 @@ import CCTVAnimation from "@/components/CCTVAnimation";
 import ContactSection from "@/components/ContactSection";
 import { industryEntries } from "@/components/SvgIcons";
 import { canBeReached } from "@/lib/contact";
+import { claims } from "@/content/claims";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
-const services = [
+// Claims are left out until the company has confirmed them, see src/content/claims.ts.
+const emergencyResponse = () =>
+  claims.responseTime.confirmed
+    ? claims.responseTime.service
+    : { description: "Rapid deployment teams for emergencies across Nairobi.", tag: "Rapid Deployment" };
+
+const getServices = () => [
   { icon: <Shield className="w-8 h-8" />, title: "Physical Security", description: "Elite-trained guards providing comprehensive on-site protection for your premises.", tag: "On-site Protection" },
   { icon: <Lock className="w-8 h-8" />, title: "Cybersecurity Solutions", description: "Advanced threat detection, penetration testing, and network defense.", tag: "Threat Intelligence" },
-  { icon: <Camera className="w-8 h-8" />, title: "CCTV & Surveillance", description: "AI-powered surveillance systems with real-time monitoring and analytics.", tag: "24/7 Monitoring" },
+  { icon: <Camera className="w-8 h-8" />, title: "CCTV & Surveillance", description: "AI-powered surveillance systems with real-time monitoring and analytics.", tag: claims.roundTheClock.confirmed ? claims.roundTheClock.tag : "Smart Surveillance" },
   { icon: <ClipboardList className="w-8 h-8" />, title: "Security Consulting", description: "Risk assessments and security strategy tailored to your organization.", tag: "Strategic Advisory" },
-  { icon: <UserCheck className="w-8 h-8" />, title: "Executive Protection", description: "Discrete close protection for executives and high-profile individuals.", tag: "Close Protection" },
-  { icon: <Siren className="w-8 h-8" />, title: "Emergency Response", description: "Rapid deployment teams with guaranteed 15-minute response across Nairobi.", tag: "15-Min Response" },
-  { icon: <Microscope className="w-8 h-8" />, title: "Forensics Services", description: "Digital and physical forensic investigation with court-admissible reporting.", tag: "Digital Forensics" },
+  { icon: <UserCheck className="w-8 h-8" />, title: "Executive Protection", description: "Discreet close protection for executives and high-profile individuals.", tag: "Close Protection" },
+  { icon: <Siren className="w-8 h-8" />, title: "Emergency Response", ...emergencyResponse() },
+  { icon: <Microscope className="w-8 h-8" />, title: "Forensics Services", description: "Digital and physical forensic investigation, with reports prepared for use in court.", tag: "Digital Forensics" },
   { icon: <Bot className="w-8 h-8" />, title: "Agentic Security", description: "Autonomous AI agents that detect, analyze, and respond to threats in real-time.", tag: "AI-Driven Autonomy" },
   { icon: <Globe className="w-8 h-8" />, title: "Networking & Network Services", description: "Enterprise network design, implementation, and security hardening.", tag: "Network Infrastructure" },
 ];
 
-const reasons = [
-  { num: "01", title: "Single Security Partner", desc: "Physical, digital, and consulting — all under one roof. No fragmented vendors." },
-  { num: "02", title: "Certified & Vetted Personnel", desc: "PSRA-licensed, DCI-cleared professionals with ongoing training requirements." },
-  { num: "03", title: "Technology-First Operations", desc: "AI analytics, real-time dashboards, and automated threat response systems." },
-  { num: "04", title: "Proven 15-Minute Response SLA", desc: "Industry-leading response time backed by strategically positioned rapid units." },
-  { num: "05", title: "Regulatory Compliance Built-In", desc: "Kenya Data Protection Act, PSRA, ISO 27001 — compliance is our baseline." },
-  { num: "06", title: "Transparent Monthly Reporting", desc: "Detailed incident reports, KPI dashboards, and performance reviews." },
-];
+const getReasons = () =>
+  [
+    { title: "Single Security Partner", desc: "Physical, digital, and consulting — all under one roof. No fragmented vendors." },
+    claims.licence.confirmed && claims.licence.reason,
+    { title: "Technology-First Operations", desc: "AI analytics, real-time dashboards, and automated threat response systems." },
+    claims.responseTime.confirmed && claims.responseTime.reason,
+    claims.compliance.confirmed && claims.compliance.reason,
+    { title: "Transparent Monthly Reporting", desc: "Detailed incident reports, KPI dashboards, and performance reviews." },
+  ].filter(Boolean);
 
-const stats = [
-  { value: "500+", label: "Clients Protected" },
-  { value: "15 MIN", label: "Avg Response Time" },
-  { value: "24/7", label: "Monitoring & Support" },
-  { value: "12", label: "Years of Excellence" },
-];
+const getStats = () =>
+  [claims.clients, claims.responseTime, claims.roundTheClock, claims.experience]
+    .filter((claim) => claim.confirmed)
+    .map((claim) => claim.stat);
 
 const Index = () => {
   const heroRef = useRef<HTMLDivElement>(null);
+  const stats = getStats();
+  usePageMeta({
+    title: "JSecurity Ltd — Your Safety. Our Mission. | Nairobi Security Services",
+    description: "JSecurity Ltd provides integrated physical and digital security for businesses and individuals in Nairobi and across Kenya.",
+  });
 
   useEffect(() => {
     // Hero shapes scroll-driven parallax
@@ -88,7 +100,9 @@ const Index = () => {
         <div className="hero-shape absolute top-40 left-[40%] w-1 h-16 opacity-10 will-change-transform" style={{ background: "#008CBF" }} />
 
         <div className="container mx-auto text-center max-w-4xl relative z-10">
-          <span className="badge-pill mx-auto mb-6 w-fit">KENYA'S INTEGRATED SECURITY LEADER</span>
+          <span className="badge-pill mx-auto mb-6 w-fit">
+            {claims.marketLeader.confirmed ? claims.marketLeader.badge : "Integrated Security in Kenya"}
+          </span>
           <h1 className="text-4xl sm:text-5xl md:text-7xl font-display font-black leading-[0.95] mb-6" style={{ color: "#FFFFFF" }}>
             <TypewriterEffect
               words={[
@@ -101,7 +115,7 @@ const Index = () => {
           <p className="text-sm md:text-base max-w-2xl mx-auto mb-10 font-light leading-relaxed" style={{ color: "#B0BED1" }}>
             Integrated physical + digital security for businesses and individuals across Kenya. One partner. Total protection.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button asChild size="lg" style={{ background: "#00D4FF", color: "#07122E", border: "1px solid #00D4FF" }}>
               {canBeReached() ? (
                 <Link to="/#contact">Request Free Assessment</Link>
@@ -110,14 +124,16 @@ const Index = () => {
               )}
             </Button>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {stats.map((s) => (
-              <div key={s.label}>
-                <div className="stat-number">{s.value}</div>
-                <div className="text-xs font-mono mt-2 tracking-wider uppercase" style={{ color: "#B0BED1", opacity: 0.6 }}>{s.label}</div>
-              </div>
-            ))}
-          </div>
+          {stats.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-8 md:gap-16 mt-16">
+              {stats.map((s) => (
+                <div key={s.label}>
+                  <div className="stat-number">{s.value}</div>
+                  <div className="text-xs font-mono mt-2 tracking-wider uppercase" style={{ color: "#B0BED1", opacity: 0.6 }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -132,12 +148,7 @@ const Index = () => {
           </div>
           <div className="reveal-item">
             <CardHoverEffect
-              items={services.map((s) => ({
-                icon: s.icon,
-                title: s.title,
-                description: s.description,
-                tag: s.tag,
-              }))}
+              items={getServices()}
             />
           </div>
         </div>
@@ -147,16 +158,21 @@ const Index = () => {
       <section className="section-padding" style={{ background: "#07122E" }}>
         <div className="container mx-auto">
           <div className="text-center mb-10">
-            <span className="badge-pill mb-4 inline-block">LIVE MONITORING</span>
+            <span className="badge-pill mb-4 inline-block">CCTV &amp; SURVEILLANCE</span>
             <h2 className="text-3xl md:text-4xl font-display font-black leading-tight" style={{ color: "#FFFFFF" }}>
-              24/7<br /><em className="font-normal italic" style={{ color: "#00D4FF" }}>Surveillance</em> Operations
+              {claims.roundTheClock.confirmed ? "24/7" : "AI-Powered"}<br /><em className="font-normal italic" style={{ color: "#00D4FF" }}>Surveillance</em> Operations
             </h2>
             <div className="rule mx-auto" style={{ background: "#00D4FF" }} />
             <p className="mt-3 max-w-lg mx-auto text-sm font-light leading-relaxed" style={{ color: "#B0BED1" }}>
               Our AI-powered CCTV systems provide real-time threat detection and automated response protocols.
             </p>
           </div>
-          <CCTVAnimation />
+          <figure>
+            <CCTVAnimation />
+            <figcaption className="mt-4 text-center text-xs font-light" style={{ color: "#B0BED1" }}>
+              Animated illustration, not a live camera.
+            </figcaption>
+          </figure>
         </div>
       </section>
 
@@ -170,9 +186,9 @@ const Index = () => {
             </h2>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {reasons.map((r) => (
-              <div key={r.num} className="glass-card p-6 reveal-item transition-all duration-300 hover:-translate-y-0.5" style={{ willChange: "transform" }}>
-                <span className="text-3xl font-display font-black" style={{ color: "#00D4FF", opacity: 0.15 }}>{r.num}</span>
+            {getReasons().map((r, i) => (
+              <div key={r.title} className="glass-card p-6 reveal-item transition-all duration-300 hover:-translate-y-0.5" style={{ willChange: "transform" }}>
+                <span className="text-3xl font-display font-black" style={{ color: "#00D4FF", opacity: 0.15 }}>{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="text-base font-display font-bold mt-3 mb-2" style={{ color: "#FFFFFF" }}>{r.title}</h3>
                 <p className="text-xs font-light leading-relaxed" style={{ color: "#B0BED1" }}>{r.desc}</p>
               </div>

@@ -4,20 +4,22 @@ import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { animate } from "animejs";
 import { canBeReached } from "@/lib/contact";
+import { hasReviewContent } from "@/lib/reviews";
 
-const navLinks = [
+const getNavLinks = () => [
   { label: "Services", href: "/#services" },
   { label: "Why JSecurity", href: "/#why" },
   { label: "Industries", href: "/#industries" },
   { label: "Contact", href: "/#contact" },
   { label: "Blog", href: "/blog" },
-  { label: "Reviews", href: "/reviews" },
+  ...(hasReviewContent() ? [{ label: "Reviews", href: "/reviews" }] : []),
 ];
 
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const navigate = useNavigate();
+  const navLinks = getNavLinks();
   const navRef = useRef<HTMLElement>(null);
   const clickCountRef = useRef(0);
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,12 +69,12 @@ const Navbar = () => {
           <span className="text-xs font-medium tracking-[0.3em]" style={{ color: "#FFFFFF", fontFamily: "Calibri, sans-serif" }}>SECURITY</span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-8">
+        <div className="hidden md:flex items-center gap-4 lg:gap-8">
           {navLinks.map((link) => (
             <Link
               key={link.label}
               to={link.href}
-              className="text-xs font-mono tracking-wider transition-colors duration-200 hover:text-cyan"
+              className="whitespace-nowrap text-xs font-mono tracking-wider transition-colors duration-200 hover:text-cyan"
               style={{ color: "#B0BED1" }}
             >
               {link.label}

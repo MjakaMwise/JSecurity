@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
+import { usePageMeta } from "@/hooks/usePageMeta";
 
 const NotFound = () => {
+  usePageMeta({ title: "Page not found | JSecurity Ltd", noindex: true });
+
   return (
     <div className="flex min-h-screen items-center justify-center" style={{ background: "#07122E" }}>
       <div className="text-center">
