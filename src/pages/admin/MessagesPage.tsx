@@ -14,6 +14,9 @@ import { notificationAPI } from '@/utils/notifications'
 
 const PAGE_SIZE = 10
 
+/** Visitors can write anything. A word without an end must not push the message off the screen. */
+const ANY_TEXT = '[overflow-wrap:anywhere]'
+
 export function MessagesPage() {
   const state = useListState({ handled: '' })
   const [deleting, setDeleting] = useState<ContactMessage | null>(null)
@@ -59,7 +62,7 @@ export function MessagesPage() {
         columns={[
           {
             title: 'From',
-            className: 'align-top',
+            className: `align-top min-w-32 ${ANY_TEXT}`,
             cell: (message) => (
               <>
                 <span className="font-medium">{message.name}</span>
@@ -69,10 +72,10 @@ export function MessagesPage() {
           },
           {
             title: 'Contact',
-            className: 'align-top',
+            className: `align-top min-w-40 ${ANY_TEXT}`,
             cell: (message) => (
               <div className="space-y-1">
-                <a href={`mailto:${message.email}`} className="block break-words underline underline-offset-4">{message.email}</a>
+                <a href={`mailto:${message.email}`} className="block underline underline-offset-4">{message.email}</a>
                 {message.phone && (
                   <a href={`tel:${message.phone.replace(/[^+\d]/g, '')}`} className="block underline underline-offset-4">{message.phone}</a>
                 )}
@@ -81,8 +84,8 @@ export function MessagesPage() {
           },
           {
             title: 'Message',
-            className: 'align-top max-w-md min-w-60',
-            cell: (message) => <p className="whitespace-pre-line break-words">{message.message}</p>,
+            className: `align-top max-w-md min-w-60 ${ANY_TEXT}`,
+            cell: (message) => <p className="whitespace-pre-line">{message.message}</p>,
           },
           { title: 'Received', className: 'align-top whitespace-nowrap', cell: (message) => formatTime(message.created_at) },
           { title: 'Status', className: 'align-top', cell: (message) => <StatusBadge on={message.handled} yes="Done" no="New" /> },
