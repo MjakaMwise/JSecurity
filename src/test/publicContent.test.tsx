@@ -119,12 +119,14 @@ describe("contact form with a server", () => {
     expect(server.asked.find((one) => one.route === "POST /public/messages")?.body).toMatchObject({ name: "Asha Test", message: "Two gates" });
   });
 
-  it("says so and keeps the text when there are too many messages", async () => {
+  it("says so, keeps the text and promises no other way when there are too many messages", async () => {
+    changeSettings({ phone: "", whatsapp: "", email: "" });
     startServer({ "POST /public/messages": () => [429, { detail: "Too many messages." }] });
     renderSite("/");
     fill();
     expect(await screen.findByText(/too many messages/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/describe/i)).toHaveValue("Two gates");
+    expect(page()).not.toMatch(/use one of these/i);
   });
 
   it("prefers a form service when one is set, and the privacy page tells which", () => {

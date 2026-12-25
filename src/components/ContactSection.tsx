@@ -94,6 +94,7 @@ const Field = ({ icon: Icon, name, label, type = "text", autoComplete, maxLength
 const Outcome = ({ mode, result, form }: { mode: NonNullable<FormMode>; result: SendResult | "opened"; form: ContactMessage }) => {
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
   const ways = getContactWays();
+  const hasOtherWay = Object.values(ways).some(Boolean);
 
   if (result === "sent") {
     return (
@@ -107,9 +108,9 @@ const Outcome = ({ mode, result, form }: { mode: NonNullable<FormMode>; result: 
     opened: mode === "whatsapp"
       ? "WhatsApp opens with your message. Press send there. If nothing opened, use one of these:"
       : "Your email app opens with your message. Press send there. If nothing opened, use one of these:",
-    refused: "Your message was not sent. Your text is still here. You can use one of these instead:",
-    busy: "Too many messages arrived just now, so yours was not sent. Your text is still here. Please try again later, or use one of these:",
-    "no-answer": "We got no answer, so your message may not have arrived. Your text is still here. Please try again, or use one of these:",
+    refused: `Your message was not sent. Your text is still here. ${hasOtherWay ? "You can use one of these instead:" : "Please try again later."}`,
+    busy: `Too many messages arrived just now, so yours was not sent. Your text is still here. Please try again later${hasOtherWay ? ", or use one of these:" : "."}`,
+    "no-answer": `We got no answer, so your message may not have arrived. Your text is still here. Please try again${hasOtherWay ? ", or use one of these:" : "."}`,
   }[result];
 
   const copy = async () => {
@@ -208,7 +209,7 @@ const ContactForm = ({ mode }: { mode: NonNullable<FormMode> }) => {
   const field = (name: keyof ContactMessage) => ({ name, value: form[name], error: errors[name], onChange: handleChange });
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="glass-card p-6 space-y-4" aria-label="Request a free assessment">
+    <form onSubmit={handleSubmit} noValidate className="glass-card p-4 sm:p-6 space-y-4" aria-label="Request a free assessment">
       <fieldset disabled={sending} className="min-w-0 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field {...field("name")} icon={User} label="Your Name *" autoComplete="name" maxLength={100} />
@@ -234,7 +235,7 @@ const ContactForm = ({ mode }: { mode: NonNullable<FormMode> }) => {
         </div>
       )}
 
-      <Button type="submit" className="w-full gap-2" size="lg" disabled={sending} style={{ background: "#00D4FF", color: "#07122E" }}>
+      <Button type="submit" className="h-auto min-h-11 w-full gap-2 whitespace-normal px-3 py-2 text-sm sm:text-base" size="lg" disabled={sending} style={{ background: "#00D4FF", color: "#07122E" }}>
         {mode === "whatsapp" ? <MessageCircle className="w-4 h-4" /> : <Send className="w-4 h-4" />}
         {sending ? "Sending..." : submitText[mode]}
       </Button>
